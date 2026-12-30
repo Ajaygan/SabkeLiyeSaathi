@@ -1,0 +1,94 @@
+{
+  "child": {
+    "name": "Aarav",
+    "nickname": "Aaru",
+    "age": 9,
+    "notes": "Aarav is a curious 9-year-old who mixes Tamil and English in his echolalia. He learns best with literal words, visual steps, and a 5-minute warning before transitions. He uses 'Aaru's calm pouch' when the world gets loud."
+  },
+  "dictionary": [
+    {
+      "id": "d1",
+      "phrase": "Fan off, spider coming",
+      "meaning": "When the ceiling fan slows or switches off, the still blades and shifting shadows look like spider legs to Aarav. He is saying he feels scared of the dark shape above him and wants the light on or the fan kept steady."
+    },
+    {
+      "id": "d2",
+      "phrase": "Red car go bye-bye",
+      "meaning": "A line echoed from his favourite car video. He uses it when something he was enjoying leaves suddenly, or to say goodbye to a vehicle. Usually it means 'I want one more look, I was not ready for it to leave.'"
+    },
+    {
+      "id": "d3",
+      "phrase": "Amma bus yellow",
+      "meaning": "An echolalic memory of riding the yellow school bus with his mother. He says it to ask for a bus ride or an outing with Amma, and to show excitement when he spots a yellow bus."
+    },
+    {
+      "id": "d4",
+      "phrase": "Kaathi adichu, door closed",
+      "meaning": "Tamil for 'the wind blew, the door closed'. He repeats this right after a door slams or air pressure changes. It means the sudden bang startled him and he wants the door held gently, with a quiet warning first."
+    },
+    {
+      "id": "d5",
+      "phrase": "Chocolate moon, night night",
+      "meaning": "A phrase from a bedtime rhyme he loves. It means 'I am tired, I want the night lamp and my soft square, and I am ready for bedtime.' He also says it when a room feels too bright or busy."
+    },
+    {
+      "id": "d6",
+      "phrase": "One more, then finished",
+      "meaning": "He echoes the countdown from a video to ask for one more turn before a activity ends. He is not refusing the transition; he needs a clear, predictable finish and a visual timer."
+    },
+    {
+      "id": "d7",
+      "phrase": "Nalla pai, Amma pouch",
+      "meaning": "'Good bag, Amma's bag' — he links a bag with leaving the house. It means 'Are we going somewhere?' or 'I want to take my calm pouch with me before we go.'"
+    },
+    {
+      "id": "d8",
+      "phrase": "Machine says beep, ears hurt",
+      "meaning": "He names an unexpected loud beep (microwave, bus horn, school bell) to tell us the sound is painful in his ears. He needs volume down, ear defenders, or a quiet space right away."
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t1",
+      "trigger": "Sudden loud noise (beeps, bus horn, door slam)",
+      "strategy": "Offer ear defenders from Aaru's calm pouch, lower your voice, move to a quieter spot, and show the 'quiet' card. Avoid explaining until his ears feel safe."
+    },
+    {
+      "id": "t2",
+      "trigger": "Abrupt routine change / surprise transition",
+      "strategy": "Give a 5-minute warning with the visual timer, show the 4-step story card, and read each step aloud in short literal sentences."
+    },
+    {
+      "id": "t3",
+      "trigger": "Ceiling fan switching off / sudden dark shadows",
+      "strategy": "Switch on the warm lamp before touching the fan, say clearly 'No spider, only fan', and let him check the blades from a safe distance."
+    },
+    {
+      "id": "t4",
+      "trigger": "Crowded noisy room (assembly, school bus)",
+      "strategy": "Move to the edge of the room, offer the soft felt square, breathe together slowly, and allow a 3-minute quiet break before rejoining."
+    }
+  ],
+  "comforts": [
+    {
+      "id": "c1",
+      "item": "Aaru's calm pouch (ear defenders + soft felt square)",
+      "kind": "Object"
+    },
+    {
+      "id": "c2",
+      "item": "Yellow bus picture card",
+      "kind": "Object"
+    },
+    {
+      "id": "c3",
+      "item": "Bedtime song + warm night lamp",
+      "kind": "Routine"
+    },
+    {
+      "id": "c4",
+      "item": "5-minute countdown with visual timer",
+      "kind": "Routine"
+    }
+  ]
+}
