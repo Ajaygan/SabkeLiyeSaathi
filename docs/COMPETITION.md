@@ -141,8 +141,9 @@ These are the **submission-side** items, in priority order, before Jan 9 2027:
    Download one open dataset, record its exact name, URL, licence and download
    date in [`INDIA_FIRST.md`](INDIA_FIRST.md), then run `india_first.py --to
    vector --dry-run` before the real import. A Colab T4 run of
-   `training/train_lora.py` plus base-vs-adapter `evaluate.py --mode model`
-   numbers would strengthen §4 "Innovation". **Do not claim a fine-tuned model
+   [`training/train_colab.ipynb`](../training/train_colab.ipynb) (T4 GPU) plus
+   base-vs-adapter `evaluate.py --mode model` numbers would strengthen §4
+   "Innovation". **Do not claim a fine-tuned model
    in the report or video unless you actually have the GGUF and those numbers.**
 6. **Repo finishing touches.** Merge this branch into `main` (open a PR), and
    from your own GitHub account copy `docs/ci.yml.example` to

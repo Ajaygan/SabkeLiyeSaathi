@@ -96,6 +96,12 @@ Both routes end in the same vector database. There is no second store.
 is a mix of (1) caregiver-verified + seeded + India-First records exported from
 the vector store and (2) the raw AIKosh instruction/chat files you downloaded.
 
+**Fastest route:** open [`training/train_colab.ipynb`](../training/train_colab.ipynb) in Colab
+(Runtime → T4 GPU). It installs Unsloth, lets you upload the downloaded AIKosh
+file(s) plus your exported store data, validates the conversion with `--dry-run`,
+trains, and downloads the GGUF. The cells below spell out the same steps
+manually.
+
 ```bash
 # 1. Export chat-style examples from the store (manual command)
 python export_training_data.py --out data/exports/indic_mix.jsonl --style chat
