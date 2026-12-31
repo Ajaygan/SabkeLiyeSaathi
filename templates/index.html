@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body class="booting">
+  <a class="skip-link" href="#mainContent" data-i18n="a11y.skip">Skip to main content</a>
   <!-- ============ TOP SKETCHBOOK HEADER ============ -->
   <header class="topbar">
     <div class="brand">
@@ -94,7 +95,7 @@
       </div>
     </nav>
 
-    <main class="workspace-area">
+    <main id="mainContent" class="workspace-area" tabindex="-1">
       <!-- ==================== WORKSPACE 1: DECODE PHRASE ==================== -->
       <section id="workspace-decode" class="workspace active" aria-labelledby="decodeTitle">
         <div class="workspace-heading">
@@ -174,7 +175,7 @@
                 <div class="card-kicker"><span class="kicker-no">✶</span> <span data-i18n="confidence.title">MATCH CONFIDENCE</span></div>
                 <div class="confidence-meter-head">
                   <span id="confidenceLevel" class="confidence-level">Low confidence</span>
-                  <span id="confidenceValue" class="confidence-value">0%</span>
+                  <span id="confidenceValue" class="confidence-value" aria-live="polite">0%</span>
                 </div>
                 <div class="confidence-track" role="img" data-i18n-aria="confidence.title" aria-label="Match confidence"><div id="confidenceFill" class="confidence-fill"></div></div>
                 <div class="confidence-foot">
@@ -182,6 +183,13 @@
                   <button id="refineBtn" class="mini-btn mini-btn-mustard" type="button" data-i18n="refine.button">Refine Response</button>
                 </div>
                 <p id="confidenceHint" class="confidence-hint" hidden></p>
+                <button id="whyBtn" class="why-toggle" type="button" aria-expanded="false" aria-controls="whyPanel" data-i18n="why.button">Why this answer?</button>
+                <div id="whyPanel" class="why-panel" hidden>
+                  <p class="why-title" data-i18n="why.title">Where this answer came from</p>
+                  <div id="whyList" class="why-list"></div>
+                  <p class="why-formula" data-i18n="why.formula">Ranked by similarity × source priority. Caregiver-verified words always win.</p>
+                </div>
+                <p id="safetyNote" class="safety-note" hidden></p>
               </article>
               <div id="fallbackNote" class="fallback-note" hidden></div>
 
@@ -211,6 +219,10 @@
                   <button id="copyScriptBtn" class="mini-btn" type="button">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                     <span data-i18n="ws1.copy_script">Copy script</span>
+                  </button>
+                  <button id="readAloudBtn" class="mini-btn" type="button" hidden>
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/></svg>
+                    <span data-i18n="a11y.read_aloud">Read aloud</span>
                   </button>
                   <span class="script-hint" data-i18n="ws1.script_hint">Say it literally, with a calm voice</span>
                 </div>
@@ -374,6 +386,7 @@
             <div class="tape tape-terracotta" aria-hidden="true"></div>
             <div class="card-kicker"><span class="kicker-no">03</span> <span data-i18n="ws3.dict_kicker">ECHOLALIA / IDIOLECT DICTIONARY</span></div>
             <h3 data-i18n="ws3.dict_title">Phrase → Meaning</h3>
+            <input id="dictionarySearch" class="list-search" type="search" data-i18n-placeholder="ws3.search" placeholder="Search phrases…" data-i18n-aria="ws3.search" aria-label="Search phrases">
             <div id="dictionaryList" class="notebook-list"></div>
             <form id="dictionaryAddForm" class="add-form add-form-stack">
               <input name="phrase" type="text" data-i18n-placeholder="ws3.phrase_placeholder" placeholder="Child's exact phrase" required maxlength="300">
@@ -494,6 +507,16 @@
         <select id="settingsLanguage"></select>
       </label>
       <p class="settings-hint" data-i18n="settings.language_hint">Changes apply instantly to every label, button and AI reply.</p>
+
+      <label class="settings-field">
+        <span class="field-label" data-i18n="a11y.text_size">Text size</span>
+        <select id="settingsTextScale">
+          <option value="normal">A</option>
+          <option value="large">A+</option>
+          <option value="larger">A++</option>
+        </select>
+      </label>
+      <p class="settings-hint" data-i18n="a11y.text_size_hint">Make words bigger on this device.</p>
 
       <label class="settings-field">
         <span class="field-label" data-i18n="settings.care_mode">Care mode</span>

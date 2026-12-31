@@ -1,0 +1,12 @@
+{
+  "name": "sabkeliyesaathi-ui-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline browser-level smoke tests for the local Flask app (jsdom, no browser needed).",
+  "scripts": {
+    "test:ui": "node tests/ui_test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}

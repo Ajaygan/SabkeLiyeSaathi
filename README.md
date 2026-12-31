@@ -33,6 +33,26 @@ On first launch, a two-step paint-paper onboarding sheet asks for **your languag
 
 ---
 
+## Architecture at a glance
+
+```mermaid
+flowchart LR
+    U[Caregiver browser<br/>13 languages · RTL · read-aloud] --> F[Flask app.py<br/>local only]
+    F --> M[memory.py<br/>priority ranking + confidence]
+    M --> V[(vector_store.py<br/>FAISS + SQLite)]
+    E[embeddings.py<br/>offline Indic n-grams] --> V
+    F --> Q[llm_client.py<br/>local Qwen via Ollama / LM Studio]
+    F --> S[safety.py<br/>wording guardrail]
+    CLI[manual CLI helpers<br/>seed · ingest · India-First · export] --> V
+    V --> X[training/train_lora.py<br/>optional QLoRA → GGUF]
+```
+
+The Flask app never opens a runtime JSON notebook. CLI helpers are the only
+things that read datasets or write JSON/JSONL, and they all land in the same
+vector store.
+
+---
+
 ## Memory: one vector store, no runtime JSON
 
 All behavioral patterns live in **one local FAISS vector database**. There are no hardcoded response arrays and no runtime JSON notebook reads.
@@ -127,7 +147,7 @@ weights are committed (`training/output/`, `*.gguf`, `data/exports/` ignored).
 
 13 languages out of the box: **English, தமிழ் (Tamil), हिन्दी (Hindi), తెలుగు (Telugu), ಕನ್ನಡ (Kannada), മലയാളം (Malayalam), বাংলা (Bengali), मराठी (Marathi), ગુજરાતી (Gujarati), ਪੰਜਾਬੀ (Punjabi), ଓଡ଼ିଆ (Odia), অসমীয়া (Assamese), اردو (Urdu)**.
 
-Localization is data-driven: `static/locales/languages.json` (registry) + `static/locales/<code>.json` (239 flat keys). **Adding a language = one registry entry + one JSON file.** Missing keys fall back to English. Switching language instantly relocalises every label, button, placeholder, aria-label, status stamp, confidence meter and visible AI output. `i18n.language_instruction()` tells local Qwen which script to write in; Urdu switches the layout to RTL.
+Localization is data-driven: `static/locales/languages.json` (registry) + `static/locales/<code>.json` (253 flat keys, parity enforced by tests). **Adding a language = one registry entry + one JSON file.** Missing keys fall back to English. Switching language instantly relocalises every label, button, placeholder, aria-label, status stamp, confidence meter and visible AI output. `i18n.language_instruction()` tells local Qwen which script to write in; Urdu switches the layout to RTL.
 
 ---
 
@@ -135,7 +155,7 @@ Localization is data-driven: `static/locales/languages.json` (registry) + `stati
 
 | Workspace | What it does |
 | --- | --- |
-| **01 · Decode Phrase** | Type a repeated phrase or tap one of the 4 demo sticky notes. Ranked vector memories supply a calm response, likely meaning, sensory triggers and a confidence meter; local Qwen may add an explanation on low-confidence queries. |
+| **01 · Decode Phrase** | Type a repeated phrase or tap one of the 4 demo sticky notes. Ranked vector memories supply a calm response, likely meaning, sensory triggers and a confidence meter; **Why this answer?** shows the top matches with similarity/priority, **Read aloud** speaks the script with the device's own voice, and local Qwen may add an explanation on low-confidence queries (screened for safe wording). |
 | **02 · Routine-Change Story Card** | Describe a sudden change (or use a quick-fill) to generate a personalised 4-step visual story. Includes a **live HTML5 doodle canvas** (charcoal, sage, terracotta, mustard, eraser, brush size, Clear, Save PNG), a quick drawer accessible from any tab, and Print / Save Card. Comfort items and triggers come from the vector store. |
 | **03 · Private Child Profile** | A projection of vector-store records: child details, echolalia/idiolect dictionary, sensory triggers + calm strategies, comforting items/routines. Edits index new `caregiver_verified` records; **View vector records** shows the store projection. |
 
@@ -149,18 +169,49 @@ Localization is data-driven: `static/locales/languages.json` (registry) + `stati
 
 ---
 
+## Inclusive & transparent by design
+
+| Feature | Why it matters |
+|---|---|
+| **Why this answer?** disclosure | Shows the top 3 ranked vector records, their source badge, similarity and source priority — no black-box answer |
+| **Caregiver-safe wording guardrail** (`safety.py`) | Screens local-Qwen meaning/story text for clinical, diagnostic or behaviour-shaming wording; unsafe text is replaced with store/template wording and the UI says so |
+| **Read aloud** | Browser `speechSynthesis` speaks the calm script with the right Indic language tag — no cloud TTS, no extra download |
+| **Text size** (A / A+ / A++) | One root font-size preference on the device, saved with the other local settings |
+| Keyboard & screen readers | Skip link, visible dashed focus rings, `aria-live` confidence value, labelled controls, Escape closes every sheet |
+| Reduced motion & print | `prefers-reduced-motion` support and a clean print/save-card stylesheet |
+| Mobile & RTL | Sticky rail, single-column cards, 38px+ tap targets on small screens, full Urdu RTL mirroring |
+
+---
+
+## Verify in 60 seconds
+
+```bash
+make check     # 15 offline tests + JS/Python syntax + isolated retrieval evaluation
+make run       # http://localhost:5000
+# in a second terminal, while the app is running:
+make ui        # 24 jsdom browser-level assertions, no browser/GPU needed
+```
+
+`make check` uses a throwaway vector store, so it never touches caregiver data.
+A ready-to-use GitHub Actions config is at [`docs/ci.yml.example`](docs/ci.yml.example): copy it to `.github/workflows/ci.yml` to run the same checks plus `make ui` on every push. (The Arena GitHub App used for this session cannot push workflow files itself.) Full numbers,
+methodology and honest limits: **[docs/RESULTS.md](docs/RESULTS.md)**.
+Competition compliance, report draft and video script:
+**[docs/COMPETITION.md](docs/COMPETITION.md)**.
+
+---
+
 ## API
 
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /api/memory` | Store stats, source priorities, low-confidence threshold |
-| `GET\|PUT /api/settings` | Preferences: `language`, `care_mode`, `active_profile_id`, `engine`, `theme`, `onboarded` |
+| `GET\|PUT /api/settings` | Preferences: `language`, `care_mode`, `active_profile_id`, `engine`, `theme`, `onboarded`, `text_scale` |
 | `GET /api/i18n?language=<code>` | Language registry + merged string bundle |
 | `GET\|POST /api/profiles`, `PUT /api/profiles/active`, `DELETE /api/profiles/<id>` | Child profile management |
 | `GET /api/status?engine=ollama\|lmstudio` | Health-check of the local model server |
-| `POST /api/decode` | `{phrase, context[], language, engine}` → `calm_response`, `matched_triggers`, `confidence_score`, `source_type`, `matches`, meaning/stamp |
+| `POST /api/decode` | `{phrase, context[], language, engine}` → `calm_response`, `matched_triggers`, `confidence_score`, `source_type`, `matches`, `safety`, `meaning_source`, meaning/stamp |
 | `POST /api/feedback` | `{communication_cue, context, calm_response, matched_triggers?, replaces?}` → writes a `caregiver_verified` record, returns updated confidence |
-| `POST /api/story` | `{change, language, engine}` → 4-step visual story board |
+| `POST /api/story` | `{change, language, engine}` → 4-step visual story board + `safety` report |
 | `GET\|POST\|PUT\|DELETE /api/profile` | Notebook projection of the active child's vector records (no runtime JSON files) |
 
 ### Environment overrides (optional)
@@ -176,5 +227,6 @@ Localization is data-driven: `static/locales/languages.json` (registry) + `stati
 - Child data never leaves the device; all memories, settings and profiles live in the local FAISS/SQLite store.
 - `data/child_profile.json` is a **synthetic** demo profile, not real patient data. Any AIKosh dataset used for enrichment is public/open and downloaded manually; its licence and source URL are recorded in `docs/INDIA_FIRST.md`.
 - Fine-tuning (QLoRA) is an optional GPU/Colab step, never part of a request. The trained artefact is an adapter on an existing open-weight model, not a model trained from scratch.
-- Frontend assets are bundled locally — the app renders identically with the Wi-Fi off.
+- Frontend assets are bundled locally — the app renders identically with the Wi-Fi off. Read-aloud uses the browser/device voices, not a cloud TTS endpoint.
 - Toggle **Dark Slate Sketchbook** mode in the header for a chalk-on-board feel, or switch any of the 13 languages from the header picker.
+- The confidence score is a transparent ranking heuristic (not a clinical probability); `safety.py` is a deterministic wording guardrail, not a medical certification.

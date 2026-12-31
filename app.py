@@ -8,10 +8,12 @@ A 100% local Flask app. One storage layer for all behavioral patterns:
     llm_client.py         local Qwen (Ollama / LM Studio) + transcript extraction
     profiles.py           settings & child metadata in the same store DB
     i18n.py               13-language registry and translated strings
+    safety.py             deterministic caregiver-safe wording guardrail
     app.py                HTTP API and story-card composition
 
 CLI-only helpers (never imported for runtime reads):
-    seed_from_json.py, ingest_transcripts.py, export_training_data.py
+    seed_from_json.py, ingest_transcripts.py, india_first.py,
+    export_training_data.py, training/train_lora.py, training/evaluate.py
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ import i18n
 import llm_client
 import memory
 import profiles as store
+import safety
 import vector_store as vs
 from llm_client import clean_str
 
@@ -258,10 +261,17 @@ def api_decode():
 
     qwen_used = False
     qwen_error = None
+    screens = []
+    meaning_source = "vector" if meaning else "fallback"
     if result["verification_required"] and matches:
         llm_meaning, qwen_error = qwen_interpretation(phrase, contexts, matches, language, name, engine)
+        screened = safety.screen(llm_meaning)
+        screens.append(screened)
+        llm_meaning = screened["accepted"]
         if llm_meaning:
-            meaning = meaning or llm_meaning
+            if not meaning:
+                meaning = llm_meaning
+                meaning_source = "qwen"
             qwen_used = True
             qwen_error = None
 
@@ -270,6 +280,7 @@ def api_decode():
         "meaning": meaning or t("backend.offline_meaning", language, name=name),
         "confidence": confidence_label(score),
         "reason": reason,
+        "meaning_source": meaning_source,
         "calm_response": result["calm_response"],
         "matched_triggers": result["matched_triggers"],
         "profile_match": result["profile_match"],
@@ -284,6 +295,7 @@ def api_decode():
         "language": language,
         "offline_fallback": not qwen_used,
         "model_error": qwen_error if not qwen_used and qwen_error else None,
+        "safety": safety.merge(screens),
     })
 
 
@@ -382,11 +394,18 @@ def api_story():
     else:
         story = dict(fallback, source="template")
 
+    safety_report = {"checked": False, "screened": False, "flags": []}
+    if story["source"] == "qwen":
+        checked = safety.screen_story(story, fallback)
+        story = checked["story"]
+        safety_report = checked["safety"]
+
     return jsonify({
         "change": change, "language": language, "engine": engine, "child_name": name,
         "comforts": comforts, "offline_fallback": story["source"] != "qwen",
         "model_error": None if story["source"] == "qwen" else (
             "Local model server unreachable" if llm_error else "Local model reply could not be parsed"),
+        "safety": safety_report,
         **story,
     })
 

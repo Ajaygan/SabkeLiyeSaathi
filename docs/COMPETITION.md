@@ -11,15 +11,17 @@ tracks, submissions, timeline) and the
 |---|---|---|
 | Open-source LLM (mandatory) | Projects must use open-source LLMs, as "main hero" or "sidekick"; no LLM → not considered | ✅ Qwen 2.5 (Apache-2.0 open weights) locally via Ollama / LM Studio; `OLLAMA_MODEL` or LM Studio model can be swapped to Llama for ecosystem alignment |
 | Custom / trained model | **Not a rule.** Fine-tuning appears in the optional 45h Advanced Future Skills Prime skilling course, alongside RAG | ⚠️ No weights trained by default. Optional QLoRA path in `docs/INDIA_FIRST.md`; never claim "trained from scratch" |
-| Responsible AI (scored) | fairness, transparency, data privacy, safety | ✅ offline, no cloud/telemetry, on-device data, priority + source badge + confidence meter = transparency, literal calm scripts instead of diagnosis |
+| Responsible AI (scored) | fairness, transparency, data privacy, safety | ✅ offline, no cloud/telemetry, on-device data; confidence meter + source badge + **Why this answer?** match disclosure = transparency; `safety.py` screens local-Qwen wording for clinical / judgemental terms and says when it filtered; literal calm scripts instead of diagnosis |
 | Inclusive Health (T01) | LLM-driven healthcare for diverse populations, patient engagement, multilingual resources for health workers | ✅ caregiver co-pilot for autism / Down syndrome, 13 Indian languages, Urdu RTL, visual 4-step story cards |
 | India-First Dataset Track (optional) | Curated Indian open datasets via AIKosh / IndiaAI | ✅ adapter + reproducible pipeline in `docs/INDIA_FIRST.md`; list actual datasets/URLs/licences used |
 | Idea submission | team, title, 100-word description, one-page PDF | 📝 draft below |
 | Prototype submission | 5–7 min MP4/MOV ≤100 MB, linked to Team ID, 5 required sections | 📝 script below |
 | Open-source repo | Public GitHub, working code | ✅ [Ajaygan/SabkeLiyeSaathi](https://github.com/Ajaygan/SabkeLiyeSaathi), MIT-style LICENSE, reproducible README |
+| Ease of use & inclusivity | UI judged for accessibility and inclusiveness | ✅ 13 languages + Urdu RTL, two-step onboarding, skip link, focus rings, `aria-live`, text-size control, browser read-aloud, reduced motion, mobile layout, print-ready story card |
+| Technical rigour | jury scrutinises the prototype and code | ✅ 15 offline regression tests + 24 jsdom UI assertions, `make check` / `make ui`, GitHub Actions config in [`ci.yml.example`](ci.yml.example), `training/evaluate.py` harness, [`RESULTS.md`](RESULTS.md) with measured numbers |
 
-**Verdict:** eligible today. The gaps are evidence and presentation, not a
-missing fine-tune.
+**Verdict:** eligible and now measured. The remaining gap is presentation (the
+video pitch) and, optionally, a GPU fine-tune — not compliance.
 
 ## 2. "Innovation & Utilization of Open LLMs" — the narrative
 
@@ -37,7 +39,11 @@ missing fine-tune.
 4. **Inclusive by construction.** 13 Indian languages, script-aware prompts, RTL,
    offline embeddings that work for Indic scripts, and zero data leaving the
    device — privacy as a scored feature, not a footnote.
-5. **India-First + custom model (optional).** AIKosh Indic datasets feed the same
+5. **Inclusive by construction.** Read-aloud in the caregiver's own language,
+   adjustable text size, keyboard/screen-reader support, reduced motion, RTL,
+   and a print-ready visual story card — accessibility for the people who
+   actually use it, not a checklist afterthought.
+6. **India-First + custom model (optional).** AIKosh Indic datasets feed the same
    store and a QLoRA adapter; before/after numbers from `training/evaluate.py`.
 
 ## 3. One-page report draft (official structure)
@@ -61,7 +67,8 @@ support routine changes; optional local Qwen adds phrasing.
   `calm_response`; live `caregiver_verified` feedback.
 - 13-language data-driven i18n (incl. Urdu RTL), one/multi-child profiles,
   onboarding, doodle canvas, print/save story cards.
-- India-First dataset adapter + QLoRA/GGUF pipeline + evaluation harness.
+- Transparency ("Why this answer?"), deterministic caregiver-safe wording guardrail, read-aloud, text-size control, keyboard/RTL/mobile support.
+- India-First dataset adapter + QLoRA/GGUF pipeline + evaluation harness, 15 offline tests and CI; measured numbers in `docs/RESULTS.md`.
 
 **Expected impact (1–2 lines):** Privacy-safe communication support for Indian
 families, special educators and care centres in their own language, usable with
@@ -77,9 +84,9 @@ Indic datasets. All inference on-device.
 | Time | Section | What to show |
 |---|---|---|
 | 0:00–0:45 | 01 Introduction | Problem, who Aaru's caregivers are, why cloud AI is unacceptable here |
-| 0:45–2:30 | 02 Prototype demo | Onboarding → language switch (தமிழ்) → decode "Fan off, spider coming" (80% + seed badge) → unknown phrase (0% + auto verify sheet) → save correction → same phrase again (100% caregiver-verified) → Story Card + doodle → Child Profile notebook |
-| 2:30–3:45 | 03 Minor code & technical explanation | `vector_store.py` (one store, FAISS + SQLite), `memory.py` ranking formula, `embeddings.py` offline Indic embeddings, `app.py` `/api/decode`, `/api/feedback`; show `/api/memory` JSON with priority order |
-| 3:45–5:15 | 04 Innovation & Utilization of Open LLMs | The 5 points in §2; show `training/evaluate.py --mode retrieval --isolated` numbers; if ready, show base vs LoRA GGUF numbers in LM Studio |
+| 0:45–2:30 | 02 Prototype demo | Onboarding → language switch (தமிழ்) → decode "Fan off, spider coming" (80% + seed badge) → **Why this answer?** + Read aloud → unknown phrase (0% + auto verify sheet) → save correction → same phrase again (100% caregiver-verified) → Story Card + doodle → Child Profile notebook |
+| 2:30–3:45 | 03 Minor code & technical explanation | `vector_store.py` (one store, FAISS + SQLite), `memory.py` ranking formula, `embeddings.py` offline Indic embeddings, `safety.py` guardrail, `app.py` `/api/decode`, `/api/feedback`; show `/api/memory` JSON with priority order and `make check` (15 tests) |
+| 3:45–5:15 | 04 Innovation & Utilization of Open LLMs | The 6 points in §2; show `training/evaluate.py --mode retrieval --isolated` numbers from `RESULTS.md`; if ready, show base vs LoRA GGUF numbers in LM Studio |
 | 5:15–6:30 | 05 Future Scope | AIKosh India-First datasets, QLoRA path, multi-child care centres, voice input, more Indian languages; evaluation-first framing |
 
 **Checklist:** 5–7 min · MP4/MOV ≤100 MB · linked to Team ID · one submission
