@@ -2,25 +2,26 @@
 
 A 100% local Flask app that talks only to a local Qwen model served by Ollama
 (default) or LM Studio. No cloud APIs, no telemetry, no external assets.
+
+Modules:
+    i18n.py      — language registry + translated UI/output strings
+    profiles.py  — settings, care mode and per-child JSON notebooks
+    app.py       — local LLM client, interpretations, story cards and HTTP API
 """
 
 from __future__ import annotations
 
-import copy
 import json
 import os
 import re
-import secrets
-import tempfile
-from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 from flask import Flask, jsonify, render_template, request
 
-BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
-PROFILE_PATH = DATA_DIR / "child_profile.json"
+import i18n
+import profiles as store
+from profiles import clean_str, ensure_ids, new_id
 
 OLLAMA_BASE = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
 LMSTUDIO_BASE = os.environ.get("LM_STUDIO_HOST", "http://localhost:1234").rstrip("/")
@@ -29,80 +30,24 @@ OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:7b")
 HEALTH_TIMEOUT = 2.0
 LLM_TIMEOUT = 120.0
 
-SECTIONS = {
-    "dictionary": ("phrase", "meaning"),
-    "triggers": ("trigger", "strategy"),
-    "comforts": ("item", "kind"),
-}
+SECTIONS = store.SECTIONS
 
-DEFAULT_PROFILE: Dict[str, Any] = {
-    "child": {"name": "Aarav", "nickname": "Aaru", "age": 9, "notes": ""},
-    "dictionary": [
-        {
-            "phrase": "Fan off, spider coming",
-            "meaning": "The still fan blades look like spider legs when the fan is off; he feels scared of the shadow and wants light or reassurance.",
-        },
-        {
-            "phrase": "Red car go bye-bye",
-            "meaning": "Echoed from a favourite car video; means something he liked left suddenly and he was not ready for goodbye.",
-        },
-        {
-            "phrase": "Amma bus yellow",
-            "meaning": "A memory of the yellow school bus with Amma; asks for a bus ride or an outing with mother.",
-        },
-        {
-            "phrase": "Kaathi adichu, door closed",
-            "meaning": "Tamil for 'wind blew, door closed'; the slam startled him and he wants the door held gently.",
-        },
-        {
-            "phrase": "Chocolate moon, night night",
-            "meaning": "A bedtime rhyme line; means he is tired and wants the night lamp, soft square, and bedtime.",
-        },
-        {
-            "phrase": "One more, then finished",
-            "meaning": "Asks for one more turn before an activity ends, plus a predictable countdown and visual timer.",
-        },
-        {
-            "phrase": "Nalla pai, Amma pouch",
-            "meaning": "'Good bag, Amma's bag'; asks if we are going out and wants to bring the calm pouch.",
-        },
-        {
-            "phrase": "Machine says beep, ears hurt",
-            "meaning": "Names a sudden loud beep that hurts his ears; needs ear defenders, lower volume, or quiet.",
-        },
-    ],
-    "triggers": [
-        {
-            "trigger": "Sudden loud noise (beeps, bus horn, door slam)",
-            "strategy": "Offer ear defenders, lower your voice, move to a quieter spot, and show the 'quiet' card.",
-        },
-        {
-            "trigger": "Abrupt routine change / surprise transition",
-            "strategy": "Give a 5-minute warning with the visual timer, show the 4-step story card, and name each step aloud.",
-        },
-        {
-            "trigger": "Ceiling fan switching off / sudden dark shadows",
-            "strategy": "Turn on the warm lamp first, say clearly 'No spider, only fan', and let him check safely.",
-        },
-        {
-            "trigger": "Crowded noisy room (assembly, school bus)",
-            "strategy": "Move to the edge of the room, offer the soft felt square, breathe together, and allow a quiet break.",
-        },
-    ],
-    "comforts": [
-        {"item": "Aaru's calm pouch (ear defenders + soft felt square)", "kind": "Object"},
-        {"item": "Yellow bus picture card", "kind": "Object"},
-        {"item": "Bedtime song + warm night lamp", "kind": "Routine"},
-        {"item": "5-minute countdown with visual timer", "kind": "Routine"},
-    ],
-}
-
+# Canonical chip keys (localised in the browser via ctx.* strings). The old
+# English labels are kept as aliases so saved/external requests still work.
 CONTEXT_SYNONYMS = {
-    "At Home": ["home", "amma", "fan", "door", "house", "kitchen", "lamp"],
-    "At School": ["school", "class", "teacher", "assembly", "bus", "friends"],
-    "Loud Noise": ["loud", "noise", "beep", "horn", "slam", "sound", "bell", "crowd"],
-    "Routine Change": ["change", "routine", "surprise", "instead", "sudden", "cancel", "different"],
+    "home": ["home", "amma", "fan", "door", "house", "kitchen", "lamp"],
+    "school": ["school", "class", "teacher", "assembly", "bus", "friends"],
+    "loud": ["loud", "noise", "beep", "horn", "slam", "sound", "bell", "crowd"],
+    "change": ["change", "routine", "surprise", "instead", "sudden", "cancel", "different"],
 }
+CONTEXT_SYNONYMS.update(
+    {
+        "At Home": CONTEXT_SYNONYMS["home"],
+        "At School": CONTEXT_SYNONYMS["school"],
+        "Loud Noise": CONTEXT_SYNONYMS["loud"],
+        "Routine Change": CONTEXT_SYNONYMS["change"],
+    }
+)
 
 STOP_WORDS = {
     "the", "a", "an", "and", "or", "for", "to", "of", "in", "on", "is", "it",
@@ -115,78 +60,7 @@ app.config["JSON_AS_ASCII"] = False
 
 
 # --------------------------------------------------------------------------- #
-# Local profile notebook (data/child_profile.json)
-# --------------------------------------------------------------------------- #
-
-def clean_str(value: Any, max_len: int = 2000) -> str:
-    if value is None:
-        return ""
-    return re.sub(r"\s+", " ", str(value)).strip()[:max_len]
-
-
-def ensure_ids(profile: Dict[str, Any]) -> Dict[str, Any]:
-    """Guarantee every dictionary/trigger/comfort entry has a stable id."""
-    if not isinstance(profile.get("child"), dict):
-        profile["child"] = copy.deepcopy(DEFAULT_PROFILE["child"])
-    for section, fields in SECTIONS.items():
-        items = profile.get(section)
-        if not isinstance(items, list):
-            items = []
-        cleaned: List[Dict[str, Any]] = []
-        for idx, raw in enumerate(items, start=1):
-            if not isinstance(raw, dict):
-                continue
-            entry = {field: clean_str(raw.get(field)) for field in fields}
-            entry["id"] = clean_str(raw.get("id"), 64) or f"{section[:3]}-{idx}"
-            cleaned.append(entry)
-        profile[section] = cleaned
-    return profile
-
-
-def save_profile(profile: Dict[str, Any]) -> None:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps(ensure_ids(profile), ensure_ascii=False, indent=2) + "\n"
-    fd, tmp_path = tempfile.mkstemp(dir=str(DATA_DIR), prefix=".profile-", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(payload)
-        os.replace(tmp_path, PROFILE_PATH)
-    except Exception:
-        try:
-            os.unlink(tmp_path)
-        except OSError:
-            pass
-        raise
-
-
-def load_profile() -> Dict[str, Any]:
-    if not PROFILE_PATH.exists():
-        seeded = copy.deepcopy(DEFAULT_PROFILE)
-        save_profile(seeded)
-        return ensure_ids(seeded)
-    try:
-        with PROFILE_PATH.open("r", encoding="utf-8") as handle:
-            data = json.load(handle)
-        if not isinstance(data, dict):
-            raise ValueError("Profile root must be a JSON object")
-        return ensure_ids(data)
-    except (OSError, ValueError):
-        # Never crash the app on a hand-edited broken file; keep a backup.
-        try:
-            PROFILE_PATH.replace(PROFILE_PATH.with_name("child_profile.json.bak"))
-        except OSError:
-            pass
-        seeded = copy.deepcopy(DEFAULT_PROFILE)
-        save_profile(seeded)
-        return ensure_ids(seeded)
-
-
-def new_id(section: str) -> str:
-    return f"{section[:3]}-{secrets.token_hex(3)}"
-
-
-# --------------------------------------------------------------------------- #
-# Engine detection & local LLM client
+# Request helpers
 # --------------------------------------------------------------------------- #
 
 def get_engine(payload: Optional[Dict[str, Any]] = None) -> str:
@@ -201,9 +75,31 @@ def get_engine(payload: Optional[Dict[str, Any]] = None) -> str:
 
 
 def get_language(payload: Optional[Dict[str, Any]] = None) -> str:
-    raw = str((payload or {}).get("language", "en")).strip().lower()
-    return "ta" if raw in ("ta", "tamil", "ta-in") else "en"
+    """Any supported locale from the request, otherwise the saved preference."""
+    raw = ""
+    if payload and isinstance(payload, dict):
+        raw = str(payload.get("language", ""))
+    if not raw:
+        raw = request.headers.get("X-Language", "")
+    if not raw:
+        raw = request.args.get("language", "")
+    if not raw:
+        raw = store.load_settings()["language"]
+    return i18n.normalize_language(raw)
 
+
+def t(key: str, language: str, **variables: Any) -> str:
+    return i18n.t(language, key, **variables)
+
+
+def profile_response(profile: Dict[str, Any]) -> Dict[str, Any]:
+    """Attach the on-device file path so the UI can point at the live file."""
+    return dict(profile, meta={"id": store.active_id(), "file": store.path_label()})
+
+
+# --------------------------------------------------------------------------- #
+# Engine detection & local LLM client
+# --------------------------------------------------------------------------- #
 
 def status_for_engine(engine: str) -> Dict[str, Any]:
     """Ping the chosen local server. Always returns a JSON-safe status dict."""
@@ -225,6 +121,7 @@ def status_for_engine(engine: str) -> Dict[str, Any]:
             return {
                 "engine": "lmstudio",
                 "ready": ready,
+                "status_key": "ready" if ready else "lm_off",
                 "model": model,
                 "endpoint": LMSTUDIO_BASE,
                 "label": "100% OFFLINE • QWEN READY" if ready else "LM STUDIO NOT DETECTED",
@@ -240,6 +137,7 @@ def status_for_engine(engine: str) -> Dict[str, Any]:
             return {
                 "engine": "lmstudio",
                 "ready": False,
+                "status_key": "lm_off",
                 "model": "",
                 "endpoint": LMSTUDIO_BASE,
                 "label": "LM STUDIO NOT DETECTED",
@@ -263,17 +161,18 @@ def status_for_engine(engine: str) -> Dict[str, Any]:
         qwen = exact or next((m for m in models if "qwen2.5" in m.lower()), "")
         ready = bool(qwen)
         if ready:
-            label = "100% OFFLINE • QWEN READY"
+            status_key, label = "ready", "100% OFFLINE • QWEN READY"
             detail = f"Connected to Ollama at {OLLAMA_BASE} with '{qwen}' ready on device."
         elif models:
-            label = "QWEN MODEL NOT PULLED"
+            status_key, label = "qwen_missing", "QWEN MODEL NOT PULLED"
             detail = f"Ollama is running at {OLLAMA_BASE}, but no qwen2.5 model is available yet."
         else:
-            label = "OLLAMA NOT DETECTED"
+            status_key, label = "ollama_off", "OLLAMA NOT DETECTED"
             detail = f"No Ollama server reachable at {OLLAMA_BASE}."
         return {
             "engine": "ollama",
             "ready": ready,
+            "status_key": status_key,
             "model": qwen,
             "endpoint": OLLAMA_BASE,
             "label": label,
@@ -285,6 +184,7 @@ def status_for_engine(engine: str) -> Dict[str, Any]:
         return {
             "engine": "ollama",
             "ready": False,
+            "status_key": "ollama_off",
             "model": "",
             "endpoint": OLLAMA_BASE,
             "label": "OLLAMA NOT DETECTED",
@@ -398,16 +298,16 @@ def extract_json(raw: Optional[str]) -> Optional[Dict[str, Any]]:
 
 
 # --------------------------------------------------------------------------- #
-# Matching helpers
+# Script-agnostic matching helpers
 # --------------------------------------------------------------------------- #
 
 def tokens(text: str) -> set:
-    words = re.findall(r"[\w\u0b80-\u0bff]+", text.lower())
+    words = re.findall(r"\w+", text.lower(), flags=re.UNICODE)
     return {w for w in words if len(w) >= 3 and w not in STOP_WORDS}
 
 
 def normalize_phrase(text: str) -> str:
-    return re.sub(r"[^a-z0-9\u0b80-\u0bff]+", " ", text.lower()).strip()
+    return re.sub(r"[^\w]+", " ", text.lower(), flags=re.UNICODE).strip()
 
 
 def find_dictionary_match(phrase: str, profile: Dict[str, Any]) -> Optional[Dict[str, str]]:
@@ -457,27 +357,130 @@ def match_triggers(
     return matches[:4]
 
 
-def language_instruction(language: str) -> str:
-    if language == "ta":
-        return (
-            "Write 'meaning', 'reason', 'calm_response', 'title', 'calm_tip' and every story step "
-            "in simple, warm Tamil script (தமிழ்). Keep 'confidence' as the English word HIGH, MEDIUM or UNSURE. "
-            "Use short, literal sentences with no idioms, sarcasm, or metaphors."
-        )
-    return (
-        "Write all text fields in simple, warm English. Use short, literal sentences with no idioms, "
-        "sarcasm, or metaphors. Keep 'confidence' as HIGH, MEDIUM or UNSURE."
-    )
+# --------------------------------------------------------------------------- #
+# Localised, on-device output templates
+# --------------------------------------------------------------------------- #
+
+def template_story(change: str, profile: Dict[str, Any], language: str) -> Dict[str, Any]:
+    """Fallback story card, written in whichever of the 13 locales is active."""
+    child = profile.get("child", {})
+    name = clean_str(child.get("nickname") or child.get("name"), 60) or "the child"
+    comfort_items = profile.get("comforts", [])
+    comfort_strings = [c.get("item", "") for c in comfort_items if c.get("item")]
+    objects = [c.get("item", "") for c in comfort_items if c.get("kind", "").lower() != "routine"] or comfort_strings
+    routines = [c.get("item", "") for c in comfort_items if c.get("kind", "").lower() == "routine"] or comfort_strings
+    object_text = objects[0] if objects else t("backend.story_cue_object", language)
+    routine_text = " and ".join(routines[:2]) if routines else t("backend.story_cue_routine", language)
+    strategy = profile.get("triggers", [{}])[0].get("strategy", "") if profile.get("triggers") else ""
+    labels = i18n.story_labels(language)
+    cues = [t(f"backend.story_c{i}", language) for i in range(1, 5)]
+    texts = [
+        t("backend.story_s1", language, change=change),
+        t("backend.story_s2", language, name=name, object=object_text),
+        t("backend.story_s3", language, object=object_text, strategy=strategy),
+        t("backend.story_s4", language, routine=routine_text),
+    ]
+    return {
+        "title": t("backend.story_title", language),
+        "steps": [
+            {"label": labels[i], "text": texts[i], "visual_cue": cues[i]}
+            for i in range(4)
+        ],
+        "calm_tip": t("backend.story_tip", language),
+    }
+
+
+def fallback_calm_response(phrase: str, meaning: str, has_match: bool, language: str) -> str:
+    short_meaning = re.split(r"(?<=[.!?।])\s+", meaning)[0][:150]
+    parts = [t("backend.calm_heard", language, phrase=phrase)]
+    parts.append(t("backend.calm_think", language, meaning=short_meaning) if has_match else t("backend.calm_here", language))
+    parts.append(t("backend.calm_together", language))
+    return "".join(parts)
 
 
 # --------------------------------------------------------------------------- #
-# Routes
+# Routes: shell, settings, locales and child profiles
 # --------------------------------------------------------------------------- #
 
 @app.route("/")
 def index():
     return render_template("index.html")
 
+
+def settings_envelope() -> Dict[str, Any]:
+    return dict(
+        store.load_settings(),
+        languages=i18n.LANGUAGES,
+        default_language=i18n.DEFAULT_LANGUAGE,
+        profiles=store.list_profiles(),
+    )
+
+
+@app.route("/api/settings", methods=["GET", "PUT"])
+def api_settings():
+    if request.method == "GET":
+        return jsonify(settings_envelope())
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Settings must be a JSON object."}), 400
+    wanted = payload.get("active_profile_id")
+    if wanted:
+        store.set_active_profile(clean_str(wanted, 64))
+    store.save_settings(payload)
+    return jsonify(settings_envelope())
+
+
+@app.route("/api/i18n")
+def api_i18n():
+    """One call gives the client the language registry and its string bundle."""
+    language = get_language()
+    return jsonify({
+        "language": language,
+        "default_language": i18n.DEFAULT_LANGUAGE,
+        "languages": i18n.LANGUAGES,
+        "strings": dict(i18n.load_strings(i18n.DEFAULT_LANGUAGE), **i18n.load_strings(language)),
+    })
+
+
+@app.route("/api/profiles", methods=["GET", "POST"])
+def api_profiles():
+    if request.method == "GET":
+        return jsonify(dict(store.list_profiles(), care_mode=store.load_settings()["care_mode"]))
+    payload = request.get_json(silent=True) or {}
+    name = clean_str(payload.get("name"), 120)
+    if not name:
+        return jsonify({"error": "A child's name is required."}), 400
+    entry, _ = store.create_profile(
+        name,
+        clean_str(payload.get("nickname"), 120),
+        clean_str(payload.get("age"), 20),
+    )
+    return jsonify(dict(store.list_profiles(), created=entry["id"])), 201
+
+
+@app.route("/api/profiles/active", methods=["PUT"])
+def api_active_profile():
+    payload = request.get_json(silent=True) or {}
+    profile_id = clean_str(payload.get("active_id") or payload.get("id"), 64)
+    registry = store.list_profiles()
+    if profile_id not in {e["id"] for e in registry["profiles"]}:
+        return jsonify({"error": "Profile not found."}), 404
+    return jsonify(store.set_active_profile(profile_id))
+
+
+@app.route("/api/profiles/<profile_id>", methods=["DELETE"])
+def api_delete_profile(profile_id: str):
+    try:
+        return jsonify(store.delete_profile(clean_str(profile_id, 64)))
+    except ValueError:
+        return jsonify({"error": "KEEP_LAST_PROFILE"}), 400
+    except KeyError:
+        return jsonify({"error": "Profile not found."}), 404
+
+
+# --------------------------------------------------------------------------- #
+# Routes: local engine, decoding and story cards
+# --------------------------------------------------------------------------- #
 
 @app.route("/api/status")
 def api_status():
@@ -488,19 +491,19 @@ def api_status():
 @app.route("/api/decode", methods=["POST"])
 def api_decode():
     payload = request.get_json(silent=True) or {}
+    language = get_language(payload)
     phrase = clean_str(payload.get("phrase"), 500)
     if not phrase:
-        return jsonify({"error": "Please enter a phrase to decode."}), 400
+        return jsonify({"error": t("backend.error_phrase", language)}), 400
 
     engine = get_engine(payload)
-    language = get_language(payload)
     raw_context = payload.get("context", [])
     contexts = (
         [clean_str(c, 60) for c in raw_context if clean_str(c, 60)]
         if isinstance(raw_context, list)
         else ([clean_str(raw_context, 60)] if clean_str(raw_context, 60) else [])
     )
-    profile = load_profile()
+    profile = store.load_profile()
     child = profile.get("child", {})
     name = clean_str(child.get("nickname") or child.get("name"), 60) or "the child"
     dict_match = find_dictionary_match(phrase, profile)
@@ -524,7 +527,7 @@ def api_decode():
         '"reason": "one short line explaining the confidence", '
         '"calm_response": "a literal, warm sentence the caregiver can say aloud", '
         '"matched_triggers": ["exact trigger names from the profile, or an empty list"]}\n'
-        f"{language_instruction(language)}\n\n"
+        f"{i18n.language_instruction(language)}\n\n"
         f"CHILD NOTES: {clean_str(child.get('notes'), 500)}\n"
         f"PERSONAL PHRASE DICTIONARY:\n{dictionary_text}\n"
         f"SENSORY TRIGGERS & CALM STRATEGIES:\n{trigger_text}"
@@ -562,46 +565,20 @@ def api_decode():
         # The caregiver's own dictionary is the grounded source of truth for exact matches.
         meaning = dict_match["meaning"]
         confidence = "HIGH"
-        default_reason = (
-            "Exact phrase found in " + name + "'s personal dictionary."
-            if language == "en"
-            else f"{name} இன் சொல்லகராதியில் இந்த வாக்கியம் உள்ளது."
-        )
-        reason = llm_reason if (source == "qwen" and llm_reason) else default_reason
+        reason = llm_reason if (source == "qwen" and llm_reason) else t("backend.reason_exact", language, name=name)
     elif source == "qwen" and llm_meaning:
         meaning = llm_meaning
-        reason = llm_reason or ("Based on the phrase and " + name + "'s notebook." if language == "en" else f"{name} இன் குறிப்பேட்டின் அடிப்படையில்.")
+        reason = llm_reason or t("backend.reason_notebook", language, name=name)
     else:
-        meaning = (
-            "The local Qwen model is not running, so I cannot interpret a new phrase yet. "
-            "Use the calm response below and check " + name + "'s personal dictionary."
-            if language == "en" else
-            "உள்ளூர் Qwen மாதிரி இயங்கவில்லை, எனவே புதிய வாக்கியத்தை விளக்க முடியவில்லை. "
-            + name + " இன் சொல்லகராதியைப் பார்க்கவும்."
-        )
+        meaning = t("backend.offline_meaning", language, name=name)
         confidence = "UNSURE"
-        reason = (
-            "Local model offline — on-device notebook fallback only."
-            if language == "en" else "உள்ளூர் மாதிரி இணைக்கப்படவில்லை — குறிப்பேடு மட்டும்."
-        )
+        reason = t("backend.reason_offline", language)
 
-    # Keep the fallback script short and literal — something a caregiver can say aloud.
-    short_meaning = re.split(r"(?<=[.!?])\s+", dict_match["meaning"] if dict_match else meaning)[0][:150]
-
+    short_meaning = re.split(r"(?<=[.!?।])\s+", dict_match["meaning"] if dict_match else meaning)[0][:150]
     if source == "qwen" and llm_response:
         calm_response = llm_response
-    elif language == "ta":
-        calm_response = (
-            f"நான் உங்கள் சொற்களைக் கேட்டேன்: \"{phrase}\". "
-            f"நான் நினைப்பது: {short_meaning} "
-            "ஒன்றாக அமைதியாக இருப்போம். நான் உங்களுடன் இருக்கிறேன்."
-        )
     else:
-        calm_response = (
-            f"I heard you say \"{phrase}\". "
-            + (f"I think you mean: {short_meaning}" if dict_match else "I am here with you.")
-            + " Let's go slowly and do this together."
-        )
+        calm_response = fallback_calm_response(phrase, short_meaning, bool(dict_match), language)
 
     matches = match_triggers(phrase, contexts, profile, llm_names)
     brief_error = None if source == "qwen" else (
@@ -625,60 +602,22 @@ def api_decode():
     )
 
 
-STORY_LABELS_EN = ["What changed", "What we will do", "How to stay calm", "What happens next"]
-STORY_LABELS_TA = ["என்ன மாறிவிட்டது", "நாம் என்ன செய்வோம்", "எப்படி அமைதியாக இருப்போம்", "அடுத்து என்ன நடக்கும்"]
-
-
-def template_story(change: str, profile: Dict[str, Any], language: str) -> Dict[str, Any]:
-    child = profile.get("child", {})
-    name = clean_str(child.get("nickname") or child.get("name"), 60) or "your child"
-    comfort_items = profile.get("comforts", [])
-    comfort_strings = [c.get("item", "") for c in comfort_items if c.get("item")]
-    objects = [c.get("item", "") for c in comfort_items if c.get("kind", "").lower() != "routine"] or comfort_strings
-    routines = [c.get("item", "") for c in comfort_items if c.get("kind", "").lower() == "routine"] or comfort_strings
-    object_text = objects[0] if objects else "a favourite comfort item"
-    routine_text = " and ".join(routines[:2]) if routines else "the usual routine"
-    strategy = profile.get("triggers", [{}])[0].get("strategy", "") if profile.get("triggers") else ""
-
-    if language == "ta":
-        return {
-            "title": "மாற்றத்தைப் பற்றிய சிறு கதை",
-            "steps": [
-                {"label": STORY_LABELS_TA[0], "text": f"இன்று ஒரு மாற்றம் உள்ளது: {change}. இது எதிர்பாராத மாற்றம்; அது கடினமாக உணரலாம்.", "visual_cue": "புதிய திட்டம்"},
-                {"label": STORY_LABELS_TA[1], "text": f"நாம் ஒவ்வொரு படியாகவும் ஒன்றாகச் செய்வோம். {name} கையில் {object_text} எடுத்துக்கொள்ளலாம்.", "visual_cue": "ஒரு படி"},
-                {"label": STORY_LABELS_TA[2], "text": f"அமைதியாக இருக்க {object_text} உதவும். {strategy} தேவையெனில் சிறு ஓய்வு எடுத்துக்கொள்வோம்.", "visual_cue": "அமைதி கருவிகள்"},
-                {"label": STORY_LABELS_TA[3], "text": f"இதன் பிறகு வழக்கமான நேரத்திற்குத் திரும்புவோம்: {routine_text}. பிறகு ஓய்வு எடுத்துக்கொள்ளலாம்.", "visual_cue": "வழக்கம் திரும்பும்"},
-            ],
-            "calm_tip": "மாற்றத்திற்கு ஐந்து நிமிடங்கள் முன்கூட்டியே எச்சரித்து, ஒவ்வொரு படியையும் எளிய சொற்களில் சொல்லுங்கள்.",
-        }
-    return {
-        "title": "A Little Story About a Change",
-        "steps": [
-            {"label": STORY_LABELS_EN[0], "text": f"Today is different: {change}. It is a surprise, and surprises can feel hard.", "visual_cue": "New plan"},
-            {"label": STORY_LABELS_EN[1], "text": f"We will take one small step at a time, together. {name} can bring {object_text}.", "visual_cue": "One step"},
-            {"label": STORY_LABELS_EN[2], "text": f"To stay calm we can use {object_text}. {strategy} We can ask for a short quiet break.", "visual_cue": "Calm tools"},
-            {"label": STORY_LABELS_EN[3], "text": f"After this we go back to what we usually do: {routine_text}. Then we can rest.", "visual_cue": "Back to routine"},
-        ],
-        "calm_tip": "Give a 5-minute warning before the change and read these four steps aloud in short, literal sentences.",
-    }
-
-
 @app.route("/api/story", methods=["POST"])
 def api_story():
     payload = request.get_json(silent=True) or {}
+    language = get_language(payload)
     change = clean_str(payload.get("change"), 600)
     if not change:
-        return jsonify({"error": "Please describe the schedule change."}), 400
+        return jsonify({"error": t("backend.error_change", language)}), 400
 
     engine = get_engine(payload)
-    language = get_language(payload)
-    profile = load_profile()
+    profile = store.load_profile()
     child = profile.get("child", {})
     name = clean_str(child.get("nickname") or child.get("name"), 60) or "the child"
     comforts_text = "\n".join(
         f'- {c.get("item", "")} ({c.get("kind", "Comfort")})' for c in profile.get("comforts", [])
     )
-    triggers_text = "\n".join(f'- {t.get("trigger", "")}' for t in profile.get("triggers", []))
+    triggers_text = "\n".join(f'- {entry.get("trigger", "")}' for entry in profile.get("triggers", []))
 
     system_prompt = (
         "You create a gentle, literal 4-step visual story card for an autistic / Down syndrome child "
@@ -694,8 +633,7 @@ def api_story():
         '{"label": "How to stay calm", "text": "1 short sentence", "visual_cue": "2-4 words"}, '
         '{"label": "What happens next", "text": "1 short sentence", "visual_cue": "2-4 words"}'
         '], "calm_tip": "one practical tip for the caregiver"}\n'
-        f"{language_instruction(language)}\n"
-        "If Tamil is requested, translate the four 'label' values into natural simple Tamil too.\n\n"
+        f"{i18n.language_instruction(language)}\n\n"
         f"CHILD NOTES: {clean_str(child.get('notes'), 500)}\n"
         f"COMFORTING ITEMS & ROUTINES:\n{comforts_text}\n"
         f"KNOWN TRIGGERS:\n{triggers_text}"
@@ -709,7 +647,7 @@ def api_story():
     )
     parsed = extract_json(result_text) if result_text else None
     fallback = template_story(change, profile, language)
-    labels = STORY_LABELS_TA if language == "ta" else STORY_LABELS_EN
+    labels = i18n.story_labels(language)
 
     if parsed and isinstance(parsed.get("steps"), list) and parsed["steps"]:
         steps = []
@@ -747,20 +685,24 @@ def api_story():
     )
 
 
+# --------------------------------------------------------------------------- #
+# Routes: editing the active child's notebook
+# --------------------------------------------------------------------------- #
+
 @app.route("/api/profile", methods=["GET", "POST", "PUT", "DELETE"])
 def api_profile():
-    profile = load_profile()
+    profile = store.load_profile()
     payload = request.get_json(silent=True) or {}
 
     if request.method == "GET":
-        return jsonify(profile)
+        return jsonify(profile_response(profile))
 
     if request.method == "POST":
         # Full replacement (handy for restoring a saved notebook)
         if isinstance(payload.get("profile"), dict):
             incoming = ensure_ids(payload["profile"])
-            save_profile(incoming)
-            return jsonify(incoming)
+            store.save_profile(incoming)
+            return jsonify(profile_response(incoming))
 
         section = clean_str(payload.get("section"), 40)
         if section not in SECTIONS:
@@ -774,8 +716,8 @@ def api_profile():
             return jsonify({"error": f"Both '{fields[0]}' and '{fields[1]}' are required."}), 400
         entry["id"] = new_id(section)
         profile[section].append(entry)
-        save_profile(profile)
-        return jsonify(profile), 201
+        store.save_profile(profile)
+        return jsonify(profile_response(profile)), 201
 
     if request.method == "PUT":
         if isinstance(payload.get("child"), dict):
@@ -788,8 +730,8 @@ def api_profile():
                         else clean_str(payload["child"][field], 120)
                     )
             profile["child"] = incoming_child
-            save_profile(profile)
-            return jsonify(profile)
+            store.save_profile(profile)
+            return jsonify(profile_response(profile))
 
         section = clean_str(payload.get("section"), 40)
         item_id = clean_str(payload.get("id"), 64)
@@ -809,8 +751,8 @@ def api_profile():
                 break
         if not found:
             return jsonify({"error": "Entry not found."}), 404
-        save_profile(profile)
-        return jsonify(profile)
+        store.save_profile(profile)
+        return jsonify(profile_response(profile))
 
     # DELETE
     section = clean_str(payload.get("section"), 40)
@@ -821,10 +763,10 @@ def api_profile():
     profile[section] = [e for e in profile[section] if e.get("id") != item_id]
     if len(profile[section]) == before:
         return jsonify({"error": "Entry not found."}), 404
-    save_profile(profile)
-    return jsonify(profile)
+    store.save_profile(profile)
+    return jsonify(profile_response(profile))
 
 
 if __name__ == "__main__":
-    load_profile()  # seed data/child_profile.json on first launch
+    store.load_profile()  # seed the Aarav notebook + registry on first launch
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "5000")), debug=False)

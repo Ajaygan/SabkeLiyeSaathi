@@ -1,0 +1,15 @@
+[
+  {"code": "en", "english": "English", "native": "English", "script": "Latin"},
+  {"code": "ta", "english": "Tamil", "native": "தமிழ்", "script": "Tamil"},
+  {"code": "hi", "english": "Hindi", "native": "हिन्दी", "script": "Devanagari"},
+  {"code": "te", "english": "Telugu", "native": "తెలుగు", "script": "Telugu"},
+  {"code": "kn", "english": "Kannada", "native": "ಕನ್ನಡ", "script": "Kannada"},
+  {"code": "ml", "english": "Malayalam", "native": "മലയാളം", "script": "Malayalam"},
+  {"code": "bn", "english": "Bengali", "native": "বাংলা", "script": "Bengali"},
+  {"code": "mr", "english": "Marathi", "native": "मराठी", "script": "Devanagari"},
+  {"code": "gu", "english": "Gujarati", "native": "ગુજરાતી", "script": "Gujarati"},
+  {"code": "pa", "english": "Punjabi", "native": "ਪੰਜਾਬੀ", "script": "Gurmukhi"},
+  {"code": "or", "english": "Odia", "native": "ଓଡ଼ିଆ", "script": "Odia"},
+  {"code": "as", "english": "Assamese", "native": "অসমীয়া", "script": "Bengali"},
+  {"code": "ur", "english": "Urdu", "native": "اردو", "script": "Arabic (Nastaliq)"}
+]
