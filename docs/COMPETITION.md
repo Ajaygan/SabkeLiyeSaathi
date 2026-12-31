@@ -106,3 +106,47 @@ licences.
 Never describe the system as trained from scratch or as using real patient
 records. Fine-tuning, if done, is a QLoRA adapter on an existing open-weight
 base model — say exactly that.
+
+## 6. What you still need to prepare (on your machine)
+
+The code, tests, results, report draft and video script are already in the repo.
+These are the **submission-side** items, in priority order, before Jan 9 2027:
+
+1. **Pull the finished branch on your Windows machine and rehearse once.**
+   ```bash
+   cd ~/SabkeLiyeSaathi
+   git fetch origin && git checkout arena/024ef377-sabkeliyesaathi && git pull
+   .venv/Scripts/python.exe -m pip install -r requirements.txt
+   .venv/Scripts/python.exe app.py
+   ```
+   In LM Studio: load a `qwen2.5` model → Developer → Local Server → Start
+   Server (port 1234), then flip the header toggle to **LM Studio**. Confirm the
+   stamp turns green and `http://localhost:5000` works with Wi-Fi off. No
+   Ollama install needed.
+2. **Register / confirm the team.** Up to 5 members, team name + Team ID,
+   title and the 100-word idea description on the challenge portal. The video
+   must be linked to this Team ID, one submission per team.
+3. **Export the one-page report as PDF.** Use §3 above verbatim, fill in the
+   team name/ID, export to PDF, and keep the five official headings. Mention
+   that `data/child_profile.json` is synthetic and that Qwen 2.5 is the
+   open-source LLM (Apache-2.0).
+4. **Record the 5–7 min video** following §4's five required sections. OBS
+   Studio or any screen recorder, 1080p MP4, **≤100 MB**, clear narration,
+   rehearse the demo beats (80% seed badge → Why this answer? → 0% → verify →
+   100% caregiver-verified → Story Card → Tamil switch) so nothing is fumbled.
+   Browser read-aloud uses local OS voices; install an Indic voice in Windows
+   first if you want to demo Tamil speech.
+5. **Optional, only if time permits: India-First + QLoRA.** AIKosh Explorer
+   registration (MeriPehchaan / DigiLocker PIN) can take time, so start early.
+   Download one open dataset, record its exact name, URL, licence and download
+   date in [`INDIA_FIRST.md`](INDIA_FIRST.md), then run `india_first.py --to
+   vector --dry-run` before the real import. A Colab T4 run of
+   `training/train_lora.py` plus base-vs-adapter `evaluate.py --mode model`
+   numbers would strengthen §4 "Innovation". **Do not claim a fine-tuned model
+   in the report or video unless you actually have the GGUF and those numbers.**
+6. **Repo finishing touches.** Merge this branch into `main` (open a PR), and
+   from your own GitHub account copy `docs/ci.yml.example` to
+   `.github/workflows/ci.yml` to enable CI — the Arena GitHub App cannot push
+   workflow files. Repo is already public with a LICENSE.
+
+No cloud service, API key, GPU or paid account is required for items 1–4.
