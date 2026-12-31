@@ -186,7 +186,7 @@ Localization is data-driven: `static/locales/languages.json` (registry) + `stati
 ## Verify in 60 seconds
 
 ```bash
-make check     # 15 offline tests + JS/Python syntax + isolated retrieval evaluation
+make check     # 16 offline tests + JS/Python syntax + isolated retrieval evaluation
 make run       # http://localhost:5000
 # in a second terminal, while the app is running:
 make ui        # 24 jsdom browser-level assertions, no browser/GPU needed

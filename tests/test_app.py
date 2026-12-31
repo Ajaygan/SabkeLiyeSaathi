@@ -265,6 +265,23 @@ class SabkeLiyeSaathiTests(unittest.TestCase):
         missing = sorted(ref for ref in refs if ref not in set(ids))
         self.assertEqual(missing, [])
 
+    def test_16_parallel_corpus_is_language_adaptation_not_caregiver_memory(self):
+        """AIKosh parallel corpora become translation chats, never store records."""
+        sys.path.insert(0, str(ROOT / "training"))
+        import train_lora  # noqa: E402
+        pair = train_lora.messages_for({"source": "बच्चा पंखा बंद करना चाहता है", "target": "শিশুটি পাখা বন্ধ করতে চায়"}, "")
+        self.assertEqual(pair[-1]["content"], "শিশুটি পাখা বন্ধ করতে চায়")
+        self.assertIn("translate", pair[0]["content"].lower())
+        caregiver = train_lora.messages_for(
+            {"instruction": "Interpret this cue",
+             "input": "Context: Bedtime\nCommunication cue: Fan off",
+             "output": "The fan is off. I will show you the picture now."}, "")
+        self.assertNotIn("translate", caregiver[0]["content"].lower())
+        override = train_lora.messages_for({"hi": "नमस्ते", "bn": "নমস্কার"}, "", "hi", "bn")
+        self.assertEqual(override[-1]["content"], "নমস্কার")
+        # The vector store is untouched: these datasets feed the GPU path only.
+        self.assertEqual(vs.stats()["by_source_type"]["transcript"], 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -12,7 +12,7 @@ runs never touch caregiver data.
 
 ## Automated regression suite
 
-`python -m unittest discover -s tests -v` → **15 tests, 0 failures** in ~0.5 s.
+`python -m unittest discover -s tests -v` → **16 tests, 0 failures** in ~0.5 s.
 
 Covered: single-store bootstrap (16 seed records, no runtime JSON), priority
 order `caregiver_verified > transcript > seed`, cross-process FAISS revision
@@ -21,7 +21,8 @@ low-confidence → verified feedback → improved re-decode, settings validation
 decode + story in all 13 languages, notebook CRUD through vector records,
 profile CRUD + last-profile guard, `/api/status`, safety guardrail, export +
 ingestion sharing one store, locale parity / HTML i18n keys, unique HTML ids and
-JS references.
+JS references, AIKosh parallel corpora converted to language-adaptation chats
+(never into caregiver memory).
 
 ## Retrieval & confidence (isolated clean store, 16 seed records)
 

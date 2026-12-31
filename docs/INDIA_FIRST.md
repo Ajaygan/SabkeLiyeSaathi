@@ -37,6 +37,34 @@ own local store, and inference never leaves the device.
 | [VAANI](https://aikosh.indiaai.gov.in/home/datasets/details/vaani_multi_modal_multi_lingual_dataset.html) | Spontaneous speech + transcripts across 86 languages / 120 districts; relevant if a voice-input feature is added later. | CC BY 4.0 | 86 languages |
 | [Bharat QA Dataset](https://launchbase.in/articles/how-to-use-aikosh) (catalogue note) | Small India-focused QA set; usable as an eval slice. | **CC BY-NC 4.0** — non-commercial only, check before using | — |
 
+### Catalogue page we actually inspected (Dec 2026, Explorer account)
+
+The first page of the AIKosh catalogue (229 datasets, 10 shown) was almost entirely
+Bhashini **parallel corpora / TTS audio / AgriKosh glossaries** — all `HOSTED`,
+all `CC BY 4.0`, all from *Digital India BHASHINI Division* except the Kumaoni
+rubric (*AIKosh Opensource Community*). Verified IDs, sizes and fit:
+
+| Dataset (id) | Size | Overlap with our 13 languages | Use? |
+|---|---|---|---|
+| **VIDYAAPATI Parallel Corpus** (`4efcfe7f-2671-47c9-8303-7d988a7fb586`) | 60 MB | `hi`, `bn`, `mr` | ✅ **best pick** — Indic language-adaptation data for QLoRA |
+| **ISHAAN Parallel Corpus** (`eff727bd-f05f-4053-8523-95aa77d231e5`) | 104 MB | `as`, `hi`, `en` | ✅ second — adds Assamese |
+| **Garo-English-Parallel-Corpus-v1** (`76b1cf7f-9fb7-437a-a887-918cffbd9485`) | 12 MB | none (Garo) | ⚠️ small, usable as translation adaptation only |
+| **Dehwali Bhili 10k Translation Pipeline** (`aedf6aba-4bfe-4eb5-ae92-a3d0369872fc`) | 5.3 MB | `mr` source side | ⚠️ farmer-concern translations, nice "tribal language" narrative |
+| **Kumaoni Soryali Almoriya Eval Rubric** (`125c9d81-8c03-44b5-a0e2-bf246dac4cf2`) | 67 KB | none | ⚠️ borrow its *held-out rubric* idea for our eval, not training data |
+| **Mahavistaar Glossary** (`5f7e1df5-0ea7-465a-9fcc-6d01ac1d4a70`) | 1.1 MB | `mr`, `en` | ❌ agriculture/pest glossary, not cues |
+| Garo / Khasi TTS datasets, Dehwali Bhili Studio Recording (4.6 GB) | 174 MB – 4.6 GB | none | ❌ audio, not supported by the text ingest path |
+
+**Important:** a sentence-aligned translation pair is **not** a caregiver
+`communication_cue → calm_response` example. Do **not** run `india_first.py
+--to vector` on these corpora — that would put fake calm scripts into the
+single FAISS store and corrupt confidence/retrieval for the demo. They belong
+in **Path B** only (the QLoRA notebook), where `training/train_lora.py`
+auto-detects `source`/`target` (or `--src-col` / `--tgt-col`) and formats them
+as translation chats under a separate system prompt. For a real India-First
+*vector-store* import, search the remaining catalogue for a conversational /
+healthcare instruction dataset from the shortlist above (Eka-IndicMTEB,
+Meta × Sarvam 14 datasets, Aksharantar).
+
 **Access & licence discipline:** AIKosh listings are *Open*, *Restricted* or
 *Private*; browsing is free but detailed pages/downloads require an **Explorer**
 account (MeriPehchaan / DigiLocker PIN). Visibility is not the same as licence —
@@ -119,8 +147,11 @@ python training/train_lora.py \
     --max-steps 120 --gguf
 ```
 
-`train_lora.py` reads `instruction/input/output`, `messages`, or
-cue/response-column CSV/JSON/JSONL, deduplicates, preserves Indic scripts as-is
+`train_lora.py` reads `instruction/input/output`, `messages`,
+sentence-aligned parallel pairs (`source`/`target`, or `--src-col` /
+`--tgt-col`), or cue/response-column CSV/JSON/JSONL. Translation pairs get a
+distinct translation system prompt so they are never confused with caregiver
+cues. It deduplicates, preserves Indic scripts as-is
 (no translation), formats with the base model's chat template, and trains a
 4-bit QLoRA adapter (`r=16`). It saves:
 

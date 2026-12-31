@@ -33,6 +33,17 @@ INSTRUCTION = (
     "Given the context and the child's communication cue, reply with one short, "
     "literal, warm sentence a caregiver can say aloud."
 )
+# AIKosh / BHASHINI parallel corpora (VIDYAAPATI, ISHAAN, Garo-English, ...)
+# are sentence-aligned translation pairs. They are legitimate *language
+# adaptation* data for a small Indic QLoRA run, but they are NOT caregiver
+# cue/response records and must never be imported into the vector store.
+PAIR_SRC_KEYS = ("source", "src", "source_text", "source_sentence", "source_sent", "sentence1")
+PAIR_TGT_KEYS = ("target", "tgt", "target_text", "target_sentence", "target_sent", "translation", "sentence2")
+TRANSLATION_SYSTEM = (
+    "You translate accurately between Indian languages. Reply only with the "
+    "translation, preserving the meaning, names and script."
+)
+TRANSLATION_INSTRUCTION = "Translate this sentence into the target Indian language. Reply only with the translation."
 DEFAULT_BASE = "unsloth/Qwen2.5-1.5B-Instruct"
 DEFAULT_OUT = Path(__file__).resolve().parent / "output" / "sls-indic-lora"
 
@@ -67,8 +78,26 @@ def read_rows(path: Path) -> List[Dict[str, Any]]:
     return []
 
 
-def messages_for(row: Dict[str, Any], system: str) -> List[Dict[str, str]]:
-    """Normalise instruction / chat / generic Indic instruction rows."""
+def _column(row: Dict[str, Any], override: str, keys: tuple) -> str:
+    if override:
+        return clean(row.get(override))
+    lowered = {str(k).lower(): v for k, v in row.items()}
+    for key in keys:
+        if lowered.get(key):
+            return clean(lowered[key])
+    return ""
+
+
+def messages_for(row: Dict[str, Any], system: str, src_col: str = "", tgt_col: str = "") -> List[Dict[str, str]]:
+    """Normalise instruction / chat / generic Indic / parallel-corpus rows."""
+    src = _column(row, src_col, PAIR_SRC_KEYS)
+    tgt = _column(row, tgt_col, PAIR_TGT_KEYS)
+    if src and tgt:
+        # Kept under a distinct system prompt so training never confuses a
+        # translation pair with a caregiver cue -> calm_response example.
+        return [{"role": "system", "content": TRANSLATION_SYSTEM},
+                {"role": "user", "content": f"{TRANSLATION_INSTRUCTION}\n\n{src}"},
+                {"role": "assistant", "content": tgt}]
     if isinstance(row.get("messages"), list) and row["messages"]:
         return [{"role": clean(m.get("role"), 40).lower(), "content": clean(m.get("content"), 4000)}
                 for m in row["messages"] if isinstance(m, dict) and clean(m.get("content"))]
@@ -90,7 +119,8 @@ def messages_for(row: Dict[str, Any], system: str) -> List[Dict[str, str]]:
             {"role": "assistant", "content": output}]
 
 
-def load_examples(paths: List[str], system: str, max_examples: int, min_chars: int) -> List[List[Dict[str, str]]]:
+def load_examples(paths: List[str], system: str, max_examples: int, min_chars: int,
+                  src_col: str = "", tgt_col: str = "") -> List[List[Dict[str, str]]]:
     examples: List[List[Dict[str, str]]] = []
     seen = set()
     for raw in paths:
@@ -100,7 +130,7 @@ def load_examples(paths: List[str], system: str, max_examples: int, min_chars: i
         rows = read_rows(path)
         count = 0
         for row in rows:
-            messages = messages_for(row, system)
+            messages = messages_for(row, system, src_col, tgt_col)
             if not messages or messages[-1]["role"] != "assistant":
                 continue
             answer = messages[-1]["content"]
@@ -196,6 +226,8 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=3407)
     parser.add_argument("--max-examples", type=int, default=0, help="Cap examples (0 = all)")
     parser.add_argument("--min-chars", type=int, default=12, help="Skip very short answers")
+    parser.add_argument("--src-col", default="", help="Parallel corpus source-sentence column (auto-detected if blank)")
+    parser.add_argument("--tgt-col", default="", help="Parallel corpus target-sentence column (auto-detected if blank)")
     parser.add_argument("--gguf", action="store_true", help="Also export a q4_k_m GGUF for LM Studio")
     parser.add_argument("--merge", action="store_true", help="Also save a merged 16-bit model")
     parser.add_argument("--dry-run", action="store_true", help="Validate data conversion without GPU imports")
@@ -203,7 +235,7 @@ def main() -> None:
     args.out = Path(args.out).expanduser().resolve()
 
     paths = [path for group in args.data for path in group]
-    examples = load_examples(paths, args.system, args.max_examples, args.min_chars)
+    examples = load_examples(paths, args.system, args.max_examples, args.min_chars, args.src_col, args.tgt_col)
     if not examples:
         parser.error("No usable examples. Files must have instruction/input/output, messages, or cue/response columns.")
     print(f"Total: {len(examples)} unique examples; languages are preserved as-is (no translation).")
