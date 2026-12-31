@@ -5,4 +5,8 @@ __pycache__/
 .pytest_cache/
 data/*.bak
 data/.profile-*.tmp
+# The single local vector store (FAISS index + SQLite metadata) is runtime data
+data/vector_store/
+# Manual fine-tuning exports only
+data/exports/
 .DS_Store
