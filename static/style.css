@@ -913,6 +913,61 @@ body.booting .topbar, body.booting .app-shell, body.booting .care-bar { visibili
 }
 .child-form .ink-btn { align-self: flex-start; }
 
+/* --------------------------- CONFIDENCE METER & FEEDBACK --------------------------- */
+.confidence-card { background: var(--paper); }
+.confidence-meter-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.confidence-level { font-size: 0.92rem; font-weight: 900; }
+.confidence-value { font-size: 1.3rem; font-weight: 900; letter-spacing: -0.02em; }
+.confidence-track {
+  height: 18px;
+  border: 2px solid var(--ink); border-radius: 10px;
+  background: var(--card);
+  box-shadow: 2px 2px 0 var(--shadow);
+  overflow: hidden;
+}
+.confidence-fill {
+  height: 100%; width: 0;
+  background: repeating-linear-gradient(135deg, var(--sage-deep) 0 10px, #6D9C77 10px 20px);
+  border-right: 2px solid var(--ink);
+  transition: width .35s ease, background .25s ease;
+}
+.confidence-card.is-medium .confidence-fill {
+  background: repeating-linear-gradient(135deg, var(--mustard) 0 10px, #E8BC42 10px 20px);
+}
+.confidence-card.is-low .confidence-fill {
+  background: repeating-linear-gradient(135deg, var(--terracotta) 0 10px, #D9815D 10px 20px);
+}
+.confidence-card.is-low .confidence-value, .confidence-card.is-low .confidence-level { color: #B3422B; }
+[data-theme="dark"] .confidence-card.is-low .confidence-value,
+[data-theme="dark"] .confidence-card.is-low .confidence-level { color: #F0A68C; }
+.confidence-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.source-badge {
+  padding: 4px 9px;
+  border: 1.5px dashed var(--ink); border-radius: 7px;
+  font-size: 0.7rem; font-weight: 900; letter-spacing: .05em;
+  color: var(--ink-soft);
+}
+.confidence-hint {
+  margin: 12px 0 0; padding: 9px 12px;
+  border: 2px solid var(--ink); border-radius: 9px;
+  background: var(--sticky-peach); color: #2B2B28;
+  font-size: 0.8rem; font-weight: 800;
+}
+[data-theme="dark"] .confidence-hint { color: var(--ink); }
+#refineForm textarea {
+  padding: 9px 11px;
+  border: 2px solid var(--ink); border-radius: 9px;
+  background: var(--paper); font-size: 0.9rem; font-weight: 700;
+  resize: vertical; min-height: 90px;
+}
+.memory-panel {
+  margin-top: 20px; padding: 12px 14px;
+  border: 2px dashed var(--ink); border-radius: 11px;
+  background: var(--paper);
+}
+.memory-stats { margin: 4px 0 6px; font-size: 0.86rem; font-weight: 900; }
+.memory-panel .settings-hint { margin: 0; }
+
 /* --------------------------- RTL (URDU) --------------------------- */
 [dir="rtl"] .sketch-drawer {
   right: auto; left: 0;
@@ -925,6 +980,7 @@ body.booting .topbar, body.booting .app-shell, body.booting .care-bar { visibili
 [dir="rtl"] .tape { transform: translateX(-50%) rotate(2.4deg); }
 [dir="rtl"] .seg-btn + .seg-btn { border-left: 0; border-right: 2px solid var(--ink); }
 [dir="rtl"] .marker-title::after { left: -4px; right: -2px; transform: rotate(0.8deg); }
+[dir="rtl"] .confidence-fill { border-right: 0; border-left: 2px solid var(--ink); }
 
 /* --------------------------- RESPONSIVE --------------------------- */
 @media (max-width: 1160px) {

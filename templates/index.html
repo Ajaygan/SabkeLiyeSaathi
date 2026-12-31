@@ -170,6 +170,19 @@
             </div>
 
             <div id="decodeResults" hidden>
+              <article class="card confidence-card" id="confidenceCard">
+                <div class="card-kicker"><span class="kicker-no">✶</span> <span data-i18n="confidence.title">MATCH CONFIDENCE</span></div>
+                <div class="confidence-meter-head">
+                  <span id="confidenceLevel" class="confidence-level">Low confidence</span>
+                  <span id="confidenceValue" class="confidence-value">0%</span>
+                </div>
+                <div class="confidence-track" role="img" data-i18n-aria="confidence.title" aria-label="Match confidence"><div id="confidenceFill" class="confidence-fill"></div></div>
+                <div class="confidence-foot">
+                  <span id="confidenceSource" class="source-badge">—</span>
+                  <button id="refineBtn" class="mini-btn mini-btn-mustard" type="button" data-i18n="refine.button">Refine Response</button>
+                </div>
+                <p id="confidenceHint" class="confidence-hint" hidden></p>
+              </article>
               <div id="fallbackNote" class="fallback-note" hidden></div>
 
               <article class="card result-card tape-top tape-mustard">
@@ -322,7 +335,7 @@
 
         <div id="rawJsonWrap" class="card raw-json-card" hidden>
           <div class="raw-head">
-            <div><span class="raw-dot"></span><code id="rawJsonPath">data/child_profile.json</code> <span class="raw-live" data-i18n="ws3.live_file">LIVE ON-DEVICE FILE</span></div>
+            <div><span class="raw-dot"></span><code id="rawJsonPath">data/vector_store</code> <span class="raw-live" data-i18n="ws3.live_file">LIVE ON-DEVICE FILE</span></div>
             <button id="copyJsonBtn" class="mini-btn" type="button" data-i18n="ws3.copy_json">Copy JSON</button>
           </div>
           <pre id="rawJsonPre"></pre>
@@ -365,6 +378,7 @@
             <form id="dictionaryAddForm" class="add-form add-form-stack">
               <input name="phrase" type="text" data-i18n-placeholder="ws3.phrase_placeholder" placeholder="Child's exact phrase" required maxlength="300">
               <input name="meaning" type="text" data-i18n-placeholder="ws3.meaning_placeholder" placeholder="What it may mean in plain words" required maxlength="1000">
+              <input name="calm_response" type="text" data-i18n-placeholder="ws3.response_placeholder" placeholder="Calm response the caregiver can say" maxlength="1200">
               <button class="mini-btn mini-btn-mustard" type="submit" data-i18n="ws3.add_phrase">+ Add phrase</button>
             </form>
           </article>
@@ -496,6 +510,11 @@
         <div id="settingsProfiles" class="settings-profiles"></div>
         <p class="settings-hint" data-i18n="care.rename_hint">Edit names and notes in the Child Profile workspace.</p>
       </div>
+      <div class="memory-panel">
+        <span class="field-label" data-i18n="memory.title">Vector memory</span>
+        <p id="memoryStats" class="memory-stats">—</p>
+        <p class="settings-hint" data-i18n="memory.priority">Priority: caregiver verified › transcript › seed</p>
+      </div>
       <button id="closeSettingsFooter" class="ink-btn ink-btn-primary ink-btn-small" type="button" data-i18n="common.close">Close</button>
     </div>
   </div>
@@ -512,6 +531,23 @@
         <label><span data-i18n="care.child_nickname">Nickname</span><input name="nickname" type="text" maxlength="120"></label>
         <label><span data-i18n="care.child_age">Age</span><input name="age" type="number" min="0" max="120"></label>
         <button class="ink-btn ink-btn-primary ink-btn-small" type="submit" data-i18n="care.create">Create profile</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ REFINE RESPONSE / VERIFIED FEEDBACK ============ -->
+  <div id="refineModal" class="modal-backdrop" hidden>
+    <div class="modal card tape-top tape-mustard" role="dialog" aria-modal="true" aria-labelledby="refineTitle">
+      <div class="tape tape-mustard" aria-hidden="true"></div>
+      <button id="closeRefineBtn" class="modal-close" type="button" data-i18n-aria="common.close" aria-label="Close">✕</button>
+      <span class="chapter-tag" data-i18n="refine.title">Verify this response</span>
+      <h2 id="refineTitle" data-i18n="refine.title">Verify this response</h2>
+      <p class="modal-detail" data-i18n="refine.desc">Edit the words you would actually say.</p>
+      <form id="refineForm" class="child-form">
+        <label><span data-i18n="refine.cue">Communication cue</span><input name="communication_cue" type="text" required maxlength="300"></label>
+        <label><span data-i18n="refine.context">Context</span><input name="context" type="text" maxlength="1200"></label>
+        <label><span data-i18n="refine.response">Calm response</span><textarea name="calm_response" rows="4" required maxlength="1200"></textarea></label>
+        <button class="ink-btn ink-btn-primary ink-btn-small" type="submit" data-i18n="refine.save">Save verified response</button>
       </form>
     </div>
   </div>

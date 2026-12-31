@@ -37,6 +37,7 @@
     editing: null,
     status: null,
     lastPhrase: "",
+    lastDecode: null,
     lastContexts: [],
     lastChange: "",
     busy: { decode: false, story: false },
@@ -345,9 +346,14 @@
         container.appendChild(makeEl("p", "hint-text", t("ws3.empty_list")));
         return;
       }
-      const fields = section === "dictionary" ? ["phrase", "meaning"]
+      const fields = section === "dictionary" ? ["phrase", "meaning", "calm_response"]
         : section === "triggers" ? ["trigger", "strategy"]
         : ["item", "kind"];
+      const placeholders = {
+        phrase: t("ws3.phrase_placeholder"), meaning: t("ws3.meaning_placeholder"),
+        calm_response: t("ws3.response_placeholder"), trigger: t("ws3.trigger_placeholder"),
+        strategy: t("ws3.strategy_placeholder"), item: t("ws3.comfort_placeholder"),
+      };
 
       entries.forEach((entry) => {
         const row = makeEl("div", "notebook-row");
@@ -441,6 +447,7 @@
       this.render();
       UI.applyDynamic();
       Profiles.refresh();
+      MemoryPanel.refresh();
       toast(t(messageKey) + t("ws3.filed", { path: currentPath() }));
     },
 
@@ -502,6 +509,92 @@
     },
   };
 
+  /* --------------------------- Confidence meter & verified feedback --------------------------- */
+
+  const Confidence = {
+    render(data) {
+      const score = Math.max(0, Math.min(1, Number(data.confidence_score) || 0));
+      const percent = Math.round(score * 100);
+      const level = score >= 0.8 ? "high" : score >= 0.6 ? "medium" : "low";
+      const card = $("#confidenceCard");
+      card.classList.remove("is-high", "is-medium", "is-low");
+      card.classList.add("is-" + level);
+      $("#confidenceLevel").textContent = t(`confidence.${level}`);
+      $("#confidenceValue").textContent = `${percent}%`;
+      $("#confidenceFill").style.width = `${percent}%`;
+      const sourceKey = data.source_type ? `source.${data.source_type}` : "";
+      $("#confidenceSource").textContent = sourceKey
+        ? t("confidence.source", { source: t(sourceKey) })
+        : "—";
+      $("#confidenceHint").textContent = t("confidence.low_hint");
+      $("#confidenceHint").hidden = !data.verification_required;
+    },
+  };
+
+  const Feedback = {
+    open() {
+      const data = state.lastDecode || {};
+      const form = $("#refineForm");
+      form.elements.communication_cue.value = data.phrase || $("#phraseInput").value || "";
+      form.elements.context.value = data.meaning || "";
+      form.elements.calm_response.value = data.calm_response || "";
+      $("#refineModal").hidden = false;
+      form.elements.calm_response.focus();
+    },
+
+    close() { $("#refineModal").hidden = true; },
+
+    async save(event) {
+      event.preventDefault();
+      const form = event.target;
+      const data = state.lastDecode || {};
+      const cue = (form.elements.communication_cue.value || "").trim();
+      const response = (form.elements.calm_response.value || "").trim();
+      if (!cue || !response) {
+        toast(t("toast.empty_phrase"));
+        return;
+      }
+      const button = form.querySelector('[type="submit"]');
+      button.disabled = true;
+      try {
+        await api("/api/feedback", {
+          method: "POST",
+          body: JSON.stringify({
+            communication_cue: cue,
+            context: form.elements.context.value,
+            calm_response: response,
+            matched_triggers: data.matched_triggers || [],
+            replaces: (data.matches && data.matches[0] && data.matches[0].id) || "",
+            language: state.language,
+          }),
+        });
+        this.close();
+        toast(t("refine.saved"));
+        MemoryPanel.refresh();
+        $("#phraseInput").value = cue;
+        await Decode.run(cue, state.lastContexts, true);
+      } catch (err) {
+        toast(`${t("toast.refine_failed")}: ${err.message}`);
+      } finally {
+        button.disabled = false;
+      }
+    },
+  };
+
+  const MemoryPanel = {
+    async refresh() {
+      try {
+        const stats = await api("/api/memory", { method: "GET" });
+        $("#memoryStats").textContent = t("memory.stats", {
+          total: stats.total,
+          verified: (stats.by_source_type && stats.by_source_type.caregiver_verified) || 0,
+        });
+      } catch (_) {
+        $("#memoryStats").textContent = "—";
+      }
+    },
+  };
+
   /* --------------------------- Workspace 01: decode --------------------------- */
 
   const Decode = {
@@ -532,6 +625,8 @@
           body: JSON.stringify({ phrase, context: contexts, language: state.language, engine: state.engine }),
         });
         this.render(data);
+        state.lastDecode = data;
+        if (!silent && data.verification_required) Feedback.open();
       } catch (err) {
         toast(`${t("toast.decode_failed")}: ${err.message}`);
       } finally {
@@ -544,6 +639,7 @@
     render(data) {
       $("#decodeEmpty").hidden = true;
       $("#decodeResults").hidden = false;
+      Confidence.render(data);
 
       $("#resMeaning").textContent = data.meaning || "";
       const matchTag = $("#resProfileMatch");
@@ -575,7 +671,7 @@
       }
 
       const fallback = $("#fallbackNote");
-      if (data.offline_fallback) {
+      if (data.verification_required) {
         fallback.textContent = t("ws1.fallback");
         fallback.hidden = false;
       } else {
@@ -584,6 +680,7 @@
     },
 
     clear() {
+      state.lastDecode = null;
       state.lastPhrase = "";
       state.lastContexts = [];
       $("#decodeResults").hidden = true;
@@ -615,6 +712,7 @@
         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") this.run();
       });
       $("#copyScriptBtn").addEventListener("click", () => copyText($("#resCalmResponse").textContent, "ws1.copied"));
+      $("#refineBtn").addEventListener("click", () => Feedback.open());
     },
   };
 
@@ -1155,6 +1253,7 @@
     const openSettings = () => {
       UI.renderButtons();
       Profiles.render();
+      MemoryPanel.refresh();
       $("#settingsModal").hidden = false;
     };
     const closeSettings = () => { $("#settingsModal").hidden = true; };
@@ -1173,6 +1272,9 @@
       e.preventDefault();
       Profiles.add(new FormData(e.target));
     });
+    $("#closeRefineBtn").addEventListener("click", () => Feedback.close());
+    $("#refineModal").addEventListener("click", (e) => { if (e.target === $("#refineModal")) Feedback.close(); });
+    $("#refineForm").addEventListener("submit", (e) => Feedback.save(e));
 
     $("#profileSelect").addEventListener("change", (e) => Profiles.switchTo(e.target.value));
     $("#deleteChildBtn").addEventListener("click", () => Profiles.remove(state.activeProfileId));
@@ -1182,6 +1284,7 @@
       Status.close();
       closeSettings();
       closeChild();
+      Feedback.close();
       Sketch.close();
     });
   }
@@ -1215,6 +1318,7 @@
     Onboarding.renderLanguageGrid();
     await Notebook.load();
     await Profiles.refresh();
+    MemoryPanel.refresh();
     Status.check(false);
     setInterval(() => Status.check(false), 5000);
 

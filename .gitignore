@@ -5,8 +5,8 @@ __pycache__/
 .pytest_cache/
 data/*.bak
 data/.profile-*.tmp
-# Runtime-only local preferences & extra child notebooks (seeded Aarav file stays tracked)
-data/settings.json
-data/profiles.json
-data/profiles/
+# The single local vector store (FAISS index + SQLite metadata) is runtime data
+data/vector_store/
+# Manual fine-tuning exports only
+data/exports/
 .DS_Store
