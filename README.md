@@ -62,9 +62,12 @@ A record is `{context, communication_cue, calm_response}` plus `triggers`, `kind
 | --- | --- |
 | `python seed_from_json.py [--json dataset.json] [--reset]` | **One-time import** of any legacy JSON dataset; tags records `source_type: "seed"`. `app.py` calls `bootstrap_if_empty()` once on a fresh clone, so no manual step is needed. |
 | `python ingest_transcripts.py --text notes/` / `--youtube URL_OR_ID` | Pulls raw text files or YouTube transcripts, extracts `{context, communication_cue, calm_response}` with local Qwen (offline labelled-block parser as fallback), and writes to **the same store** as `source_type: "transcript"`. |
+| `python india_first.py --data <AIKosh file> --slug <name> --to vector` | **Manual** India-First dataset adapter: converts a downloaded AIKosh/IndiaAI dataset into triples and indexes them in the same store as `transcript` records with `origin: "aikosh:<slug>"` (provenance preserved). Also `--to blocks` for `ingest_transcripts.py`. |
 | `python export_training_data.py --out data/exports/training.jsonl` | **Manual** JSON/JSONL export for future Unsloth/QLoRA fine-tuning. Supports `--style chat`, `--format json`, `--source-type`, `--no-metadata`. |
+| `python training/evaluate.py --mode retrieval --isolated` | Offline evaluation: retrieval consistency, confidence separation, low-confidence routing and caregiver-feedback lift on a throwaway store. |
+| `python training/train_lora.py --data ... --gguf` | GPU/Colab-only QLoRA adapter + GGUF for LM Studio. Needs `training/requirements.txt`; see `docs/INDIA_FIRST.md`. |
 
-`ingest_transcripts.py` is the only component that may reach the internet (YouTube). It is a CLI command: the running app stays 100% offline. JSON/JSONL appears **only** as this manual export, plus the one-time seed import.
+`ingest_transcripts.py` is the only component that may reach the internet (YouTube). Datasets are always downloaded by hand from AIKosh. All of these are CLI commands: the running app stays 100% offline. JSON/JSONL appears **only** as this manual export, plus the one-time seed import and optional manual dataset ingestion.
 
 Offline labelled-block format for `--text` files (used when Qwen is unavailable or `--no-llm`):
 
@@ -89,6 +92,34 @@ caregiver_verified (1.0)  >  transcript (0.85)  >  seed (0.65)
 ### Live feedback
 
 When `confidence_score < 0.60` the **Verify this response** sheet opens automatically; the **Refine Response** button opens it any time. Saving writes a `source_type: "caregiver_verified"` record straight into the FAISS store, so the next identical query immediately returns the caregiver's own words at higher priority and confidence. Notebook edits use the same path — there is no second storage system.
+
+---
+
+## India-First datasets & a custom local model (optional)
+
+Built for the [Unleash LLM Innovation Challenge](https://unleashllm.in/)'s
+optional India-First Dataset Track. The challenge requires an **open-source LLM**
+(Qwen 2.5 via Ollama/LM Studio satisfies that); a custom trained model is *not*
+a rule. This repo adds a reproducible path for teams that want the extra edge:
+
+1. Register as an Explorer on [AIKosh](https://aikosh.indiaai.gov.in/home/datasets),
+   check the licence on the dataset page, download the file yourself.
+2. `python india_first.py --data <file> --slug <name> --license "<licence>" --to vector --language ta`
+   → curated Indic examples land in the **same** vector store, tagged
+   `source_type: "transcript"` with an `aikosh:<slug>` provenance tag.
+3. `python export_training_data.py --out data/exports/indic_mix.jsonl --style chat`
+   → the only JSON/JSONL writer.
+4. `python training/train_lora.py --data data/exports/indic_mix.jsonl --data <AIKosh file> --gguf`
+   on a Colab T4 → QLoRA adapter on a small open-weight base model + a GGUF that
+   LM Studio loads locally (no cloud endpoint, no app code changes).
+5. `python training/evaluate.py --mode retrieval --isolated` and
+   `--mode model --data <holdout.jsonl>` → before/after numbers for the pitch.
+
+Full dataset list with licences, provenance rules, Colab setup and honest-claim
+guidance: **[docs/INDIA_FIRST.md](docs/INDIA_FIRST.md)**. Competition compliance
+mapping, the one-page report draft and the 5–7 minute video script:
+**[docs/COMPETITION.md](docs/COMPETITION.md)**. No dataset files, adapters or
+weights are committed (`training/output/`, `*.gguf`, `data/exports/` ignored).
 
 ---
 
@@ -143,5 +174,7 @@ Localization is data-driven: `static/locales/languages.json` (registry) + `stati
 
 - The only network calls the app makes are to `localhost:11434` (Ollama) or `localhost:1234` (LM Studio); YouTube access exists only in the manual ingestion CLI.
 - Child data never leaves the device; all memories, settings and profiles live in the local FAISS/SQLite store.
+- `data/child_profile.json` is a **synthetic** demo profile, not real patient data. Any AIKosh dataset used for enrichment is public/open and downloaded manually; its licence and source URL are recorded in `docs/INDIA_FIRST.md`.
+- Fine-tuning (QLoRA) is an optional GPU/Colab step, never part of a request. The trained artefact is an adapter on an existing open-weight model, not a model trained from scratch.
 - Frontend assets are bundled locally — the app renders identically with the Wi-Fi off.
 - Toggle **Dark Slate Sketchbook** mode in the header for a chalk-on-board feel, or switch any of the 13 languages from the header picker.

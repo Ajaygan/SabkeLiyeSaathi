@@ -1,0 +1,101 @@
+# Competition compliance & pitch kit
+
+Sources: [official challenge site](https://unleashllm.in/) (Edition 3 rules,
+tracks, submissions, timeline) and the
+[AIKosh catalogue](https://aikosh.indiaai.gov.in/home/datasets). Checked
+2026-12-30. Prototype Build phase: **Dec 24, 2026 – Jan 9, 2027** (video pitch).
+
+## 1. Are we compliant?
+
+| Rule / criterion | Official wording (paraphrased) | Our status |
+|---|---|---|
+| Open-source LLM (mandatory) | Projects must use open-source LLMs, as "main hero" or "sidekick"; no LLM → not considered | ✅ Qwen 2.5 (Apache-2.0 open weights) locally via Ollama / LM Studio; `OLLAMA_MODEL` or LM Studio model can be swapped to Llama for ecosystem alignment |
+| Custom / trained model | **Not a rule.** Fine-tuning appears in the optional 45h Advanced Future Skills Prime skilling course, alongside RAG | ⚠️ No weights trained by default. Optional QLoRA path in `docs/INDIA_FIRST.md`; never claim "trained from scratch" |
+| Responsible AI (scored) | fairness, transparency, data privacy, safety | ✅ offline, no cloud/telemetry, on-device data, priority + source badge + confidence meter = transparency, literal calm scripts instead of diagnosis |
+| Inclusive Health (T01) | LLM-driven healthcare for diverse populations, patient engagement, multilingual resources for health workers | ✅ caregiver co-pilot for autism / Down syndrome, 13 Indian languages, Urdu RTL, visual 4-step story cards |
+| India-First Dataset Track (optional) | Curated Indian open datasets via AIKosh / IndiaAI | ✅ adapter + reproducible pipeline in `docs/INDIA_FIRST.md`; list actual datasets/URLs/licences used |
+| Idea submission | team, title, 100-word description, one-page PDF | 📝 draft below |
+| Prototype submission | 5–7 min MP4/MOV ≤100 MB, linked to Team ID, 5 required sections | 📝 script below |
+| Open-source repo | Public GitHub, working code | ✅ [Ajaygan/SabkeLiyeSaathi](https://github.com/Ajaygan/SabkeLiyeSaathi), MIT-style LICENSE, reproducible README |
+
+**Verdict:** eligible today. The gaps are evidence and presentation, not a
+missing fine-tune.
+
+## 2. "Innovation & Utilization of Open LLMs" — the narrative
+
+1. **Grounded, not generative guessing.** Every calm response, trigger and
+   confidence comes from ranked matches in one local FAISS store; the LLM only
+   adds an interpretation on low-confidence queries and is given retrieved
+   records as grounding.
+2. **Priority-weighted memory.** `caregiver_verified (1.0) > transcript (0.85) >
+   seed (0.65)`; confidence blends similarity, top-3 agreement and source
+   priority, with an explicit indicator instead of an opaque answer.
+3. **Closed feedback loop.** Confidence < 0.60 or a "Refine Response" click saves
+   the caregiver's own words straight into the vector store; the next identical
+   query returns them at higher priority. The app gets more personal without a
+   server, an account or a weight update.
+4. **Inclusive by construction.** 13 Indian languages, script-aware prompts, RTL,
+   offline embeddings that work for Indic scripts, and zero data leaving the
+   device — privacy as a scored feature, not a footnote.
+5. **India-First + custom model (optional).** AIKosh Indic datasets feed the same
+   store and a QLoRA adapter; before/after numbers from `training/evaluate.py`.
+
+## 3. One-page report draft (official structure)
+
+**Title / team:** SabkeLiyeSaathi — Offline Communication Co-Pilot for Autism &
+Down Syndrome · [team name]
+
+**Problem (1–2 lines):** Caregivers of children with echolalia and idiolect lack
+an offline, multilingual way to interpret repeated phrases and prepare for
+routine changes; cloud AI tools cannot be used with sensitive child data.
+
+**Solution (2–3 lines):** A local-first sketchbook app that decodes phrases
+against a single private FAISS vector memory, shows a confidence meter, and
+turns caregiver corrections into verified memories. Visual 4-step story cards
+support routine changes; optional local Qwen adds phrasing.
+
+**Tech stack + key features (3–4 bullets):**
+- Flask + FAISS (IndexFlatIP, 384-dim offline Unicode n-gram embeddings) + SQLite
+  metadata; Qwen 2.5 via Ollama / LM Studio; no cloud APIs.
+- Priority-weighted retrieval, `confidence_score`, `matched_triggers`,
+  `calm_response`; live `caregiver_verified` feedback.
+- 13-language data-driven i18n (incl. Urdu RTL), one/multi-child profiles,
+  onboarding, doodle canvas, print/save story cards.
+- India-First dataset adapter + QLoRA/GGUF pipeline + evaluation harness.
+
+**Expected impact (1–2 lines):** Privacy-safe communication support for Indian
+families, special educators and care centres in their own language, usable with
+Wi-Fi turned off; the verified-memory loop makes it personalise over time.
+
+**Brief on LLM usage:** Open-source Qwen 2.5 (main-hero generation for story
+cards, sidekick interpretation on low-confidence decode), strictly grounded in
+local vector memories; optional QLoRA adapter trained on AIKosh India-First
+Indic datasets. All inference on-device.
+
+## 4. Video pitch script (5–7 min, required sections)
+
+| Time | Section | What to show |
+|---|---|---|
+| 0:00–0:45 | 01 Introduction | Problem, who Aaru's caregivers are, why cloud AI is unacceptable here |
+| 0:45–2:30 | 02 Prototype demo | Onboarding → language switch (தமிழ்) → decode "Fan off, spider coming" (80% + seed badge) → unknown phrase (0% + auto verify sheet) → save correction → same phrase again (100% caregiver-verified) → Story Card + doodle → Child Profile notebook |
+| 2:30–3:45 | 03 Minor code & technical explanation | `vector_store.py` (one store, FAISS + SQLite), `memory.py` ranking formula, `embeddings.py` offline Indic embeddings, `app.py` `/api/decode`, `/api/feedback`; show `/api/memory` JSON with priority order |
+| 3:45–5:15 | 04 Innovation & Utilization of Open LLMs | The 5 points in §2; show `training/evaluate.py --mode retrieval --isolated` numbers; if ready, show base vs LoRA GGUF numbers in LM Studio |
+| 5:15–6:30 | 05 Future Scope | AIKosh India-First datasets, QLoRA path, multi-child care centres, voice input, more Indian languages; evaluation-first framing |
+
+**Checklist:** 5–7 min · MP4/MOV ≤100 MB · linked to Team ID · one submission
+per team · public repo link · mention the synthetic seed profile and dataset
+licences.
+
+## 5. Data provenance (put this in the report/README)
+
+| Asset | Origin | Licence / note |
+|---|---|---|
+| `data/child_profile.json` | Synthetic Aarav/"Aaru" demo profile created for this project | Not real patient data; one-time seed input only |
+| `data/vector_store/` | Local runtime records (seed, ingested, caregiver-verified) | Stays on device; gitignored |
+| `data/exports/*.jsonl` | Manual `export_training_data.py` output | Derived from the local store + any AIKosh data you imported; inherit their terms |
+| AIKosh datasets | Downloaded manually, never bundled | See `docs/INDIA_FIRST.md` licence table; CC BY / CC BY-SA / CC0 / CC BY-NC as listed |
+| Base model | Qwen 2.5 (Apache-2.0) or Llama (community licence) | Verify the exact model card on Hugging Face / LM Studio |
+
+Never describe the system as trained from scratch or as using real patient
+records. Fine-tuning, if done, is a QLoRA adapter on an existing open-weight
+base model — say exactly that.

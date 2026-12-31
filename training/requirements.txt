@@ -1,0 +1,14 @@
+# GPU/Colab-only dependencies for QLoRA fine-tuning. NOT needed to run the app.
+# On Colab, install Unsloth first with its own installer (see docs/INDIA_FIRST.md):
+#   !pip install "unsloth[colab-new] @ git+https://github.com/unslothai/unsloth.git"
+#   !pip install --no-deps trl peft accelerate bitsandbytes
+#
+# On a local NVIDIA GPU with a matching CUDA torch:
+#   pip install -r training/requirements.txt
+torch>=2.1
+unsloth>=2024.8
+trl>=0.12
+peft>=0.13
+datasets>=2.20
+accelerate>=0.34
+bitsandbytes>=0.44

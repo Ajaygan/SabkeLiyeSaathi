@@ -9,4 +9,9 @@ data/.profile-*.tmp
 data/vector_store/
 # Manual fine-tuning exports only
 data/exports/
+# Generated India-First labelled blocks, adapters and GGUF weights (never commit)
+data/india_first/
+training/output/
+*.gguf
+*.safetensors
 .DS_Store
