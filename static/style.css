@@ -717,7 +717,7 @@ input[type="text"], input[type="number"], select, textarea.paper-input {
   background: var(--card); font-weight: 900;
 }
 .modal h2 { margin: 6px 0 10px; font-size: 1.55rem; font-weight: 900; }
-.modal-detail { margin: 0 0 16px; color: var(--ink-soft); font-weight: 700; font-size: 0.9rem; }
+.modal-detail { margin: 0 0 16px; color: var(--ink-soft); font-weight: 700; font-size: 0.9rem; white-space: pre-line; }
 .command-label { font-size: 0.76rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 7px; }
 .command-box {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -968,6 +968,70 @@ body.booting .topbar, body.booting .app-shell, body.booting .care-bar { visibili
 .memory-stats { margin: 4px 0 6px; font-size: 0.86rem; font-weight: 900; }
 .memory-panel .settings-hint { margin: 0; }
 
+/* --------------------------- TRANSPARENCY, SAFETY & ACCESSIBILITY --------------------------- */
+.skip-link {
+  position: fixed; top: -70px; left: 14px; z-index: 300;
+  padding: 10px 16px;
+  border: 2px solid var(--ink); border-radius: 10px;
+  background: var(--mustard); color: #2B2B28;
+  box-shadow: 3px 3px 0 var(--shadow);
+  font-size: 0.85rem; font-weight: 900;
+  transition: top .18s ease;
+}
+.skip-link:focus-visible { top: 12px; }
+
+/* Text-size preference: one root font size, everything in rem/em scales with it. */
+html[data-scale="large"] body { font-size: 17px; }
+html[data-scale="larger"] body { font-size: 19px; }
+
+.why-toggle {
+  margin-top: 12px; padding: 5px 0;
+  border: 0; border-bottom: 2px dotted var(--ink-soft);
+  background: transparent; color: var(--ink-soft);
+  font-size: 0.78rem; font-weight: 900; letter-spacing: .02em;
+}
+.why-toggle:hover { color: var(--ink); border-bottom-color: var(--ink); }
+.why-toggle[aria-expanded="true"] { color: var(--ink); border-bottom-style: solid; }
+.why-panel {
+  margin-top: 12px; padding: 12px 14px;
+  border: 2px dashed var(--ink); border-radius: 11px;
+  background: var(--card);
+}
+.why-title { margin: 0 0 10px; font-size: 0.8rem; font-weight: 900; color: var(--ink-soft); letter-spacing: .04em; text-transform: uppercase; }
+.why-list { display: flex; flex-direction: column; gap: 8px; }
+.why-row {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 9px 11px;
+  border: 1.5px solid var(--ink); border-radius: 9px;
+  background: var(--paper);
+}
+.why-cue { display: block; font-size: 0.82rem; font-weight: 900; line-height: 1.35; }
+.why-context { display: block; margin-top: 3px; font-size: 0.72rem; font-weight: 600; color: var(--ink-soft); line-height: 1.4; }
+.why-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+.why-stat { font-size: 0.68rem; font-weight: 900; white-space: nowrap; color: var(--ink-soft); }
+.why-stat b { color: var(--ink); }
+.why-kind { font-size: 0.62rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; color: var(--sage-deep); }
+.why-formula { margin: 12px 0 0; font-size: 0.71rem; font-weight: 700; line-height: 1.5; color: var(--ink-soft); }
+.why-empty { margin: 0; font-size: 0.78rem; font-weight: 700; color: var(--ink-soft); }
+.safety-note {
+  margin: 10px 0 0; padding: 7px 10px;
+  border-left: 3px solid var(--sage-deep); border-radius: 0 8px 8px 0;
+  background: var(--sage); color: var(--on-sage);
+  font-size: 0.72rem; font-weight: 800;
+}
+.safety-note.is-filtered { border-left-color: var(--terracotta); background: var(--sticky-peach); color: #2B2B28; }
+.list-search {
+  width: 100%; max-width: 340px; margin: 0 0 12px; padding: 8px 11px;
+  border: 2px solid var(--ink); border-radius: 9px;
+  background: var(--card); font-size: 0.82rem; font-weight: 700;
+}
+.list-search::placeholder { color: var(--ink-soft); opacity: .8; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+
 /* --------------------------- RTL (URDU) --------------------------- */
 [dir="rtl"] .sketch-drawer {
   right: auto; left: 0;
@@ -981,6 +1045,11 @@ body.booting .topbar, body.booting .app-shell, body.booting .care-bar { visibili
 [dir="rtl"] .seg-btn + .seg-btn { border-left: 0; border-right: 2px solid var(--ink); }
 [dir="rtl"] .marker-title::after { left: -4px; right: -2px; transform: rotate(0.8deg); }
 [dir="rtl"] .confidence-fill { border-right: 0; border-left: 2px solid var(--ink); }
+[dir="rtl"] .skip-link { left: auto; right: 14px; }
+[dir="rtl"] .safety-note { border-left: 0; border-right: 3px solid var(--sage-deep); border-radius: 8px 0 0 8px; }
+[dir="rtl"] .safety-note.is-filtered { border-right-color: var(--terracotta); }
+[dir="rtl"] .why-meta { align-items: flex-start; }
+[dir="rtl"] .why-row { flex-direction: row-reverse; }
 
 /* --------------------------- RESPONSIVE --------------------------- */
 @media (max-width: 1160px) {
@@ -1022,6 +1091,16 @@ body.booting .topbar, body.booting .app-shell, body.booting .care-bar { visibili
   .language-grid { max-height: 44vh; }
   .onboard-actions { flex-wrap: wrap; }
   .lang-picker-label { display: none; }
+  .why-row { flex-direction: column; gap: 6px; }
+  .why-meta { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .card-actions .mini-btn { min-height: 40px; }
+  .chip, .quickfill, .mini-btn { min-height: 38px; }
+  .list-search { max-width: none; }
+}
+@media (max-width: 420px) {
+  .confidence-foot { align-items: flex-start; flex-direction: column; }
+  .confidence-foot .mini-btn { width: 100%; }
+  .why-panel { padding: 10px; }
 }
 
 /* --------------------------- PRINT STYLES --------------------------- */
@@ -1030,6 +1109,7 @@ body.booting .topbar, body.booting .app-shell, body.booting .care-bar { visibili
   body { background: #FFFFFF !important; color: #2B2B28 !important; }
   .topbar, .rail, .care-bar, .onboarding, .change-input-card, .story-placeholder, .sketch-drawer,
   .drawer-backdrop, .modal-backdrop, .toast, .sketch-toolbar, .sketch-hint,
+  .skip-link, .why-toggle, .why-panel, .safety-note, .list-search, #readAloudBtn,
   #workspace-decode, #workspace-profile, .workspace-heading,
   .card-actions, .story-board-head .tiny-stamp, .heading-doodle { display: none !important; }
   .app-shell { display: block; padding: 0; margin: 0; }

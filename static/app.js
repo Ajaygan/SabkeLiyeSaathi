@@ -25,7 +25,7 @@
   const state = {
     settings: {
       language: "en", care_mode: "single", active_profile_id: "aarav",
-      engine: "ollama", theme: "light", onboarded: false,
+      engine: "ollama", theme: "light", onboarded: false, text_scale: "normal",
     },
     language: "en",
     engine: "ollama",
@@ -36,6 +36,7 @@
     contexts: new Set(),
     editing: null,
     status: null,
+    probe: null,
     lastPhrase: "",
     lastDecode: null,
     lastContexts: [],
@@ -114,7 +115,7 @@
 
   /* --------------------------- Settings --------------------------- */
 
-  const PREFERENCE_KEYS = ["language", "care_mode", "active_profile_id", "engine", "theme", "onboarded"];
+  const PREFERENCE_KEYS = ["language", "care_mode", "active_profile_id", "engine", "theme", "onboarded", "text_scale"];
 
   const Settings = {
     readLocal() {
@@ -222,6 +223,14 @@
         if (key === "ws3.subtitle") vars.path = currentPath();
         el.textContent = t(key, vars);
       });
+      Why.render(state.lastDecode);
+      Safety.render(state.lastDecode);
+    },
+
+    applyTextScale(scale) {
+      const next = ["normal", "large", "larger"].includes(scale) ? scale : "normal";
+      document.documentElement.setAttribute("data-scale", next);
+      if ($("#settingsTextScale")) $("#settingsTextScale").value = next;
     },
 
     applyTheme(theme) {
@@ -241,6 +250,7 @@
         if ($(selector)) $(selector).value = state.language;
       });
       if ($("#settingsCareMode")) $("#settingsCareMode").value = state.settings.care_mode;
+      if ($("#settingsTextScale")) $("#settingsTextScale").value = state.settings.text_scale || "normal";
       Status.renderModal();
     },
 
@@ -283,10 +293,17 @@
       $("#recheckBtn").textContent = t(info.ready ? "modal.done" : "modal.check");
     },
 
-    async check(showModalIfOff = false) {
+    async check(showModalIfOff = false, probe = false) {
       try {
-        const st = await api(`/api/status?engine=${encodeURIComponent(state.engine)}`, { method: "GET" });
+        const path = `/api/status?engine=${encodeURIComponent(state.engine)}${probe ? "&probe=1" : ""}`;
+        const st = await api(path, { method: "GET" });
         state.status = st;
+        if (st.probe) {
+          state.probe = st.probe;
+          // A green /v1/models stamp only means the server is reachable. Keep
+          // the stamp honest by exposing the real generation-check result.
+          if (!st.probe.ok) st.detail = `${st.detail || ""}\n\n${st.probe.detail}`;
+        }
         this.render(st);
         this.renderModal();
         if (showModalIfOff && !st.ready) this.open();
@@ -440,6 +457,15 @@
         }
         container.appendChild(row);
       });
+      if (section === "dictionary") this.applyDictionaryFilter();
+    },
+
+    applyDictionaryFilter() {
+      const input = $("#dictionarySearch");
+      const query = input ? input.value.trim().toLowerCase() : "";
+      $$("#dictionaryList .notebook-row").forEach((row) => {
+        row.hidden = !!query && !row.textContent.toLowerCase().includes(query);
+      });
     },
 
     afterChange(updated, messageKey) {
@@ -476,7 +502,7 @@
       });
 
       [
-        ["dictionaryAddForm", "dictionary", ["phrase", "meaning"]],
+        ["dictionaryAddForm", "dictionary", ["phrase", "meaning", "calm_response"]],
         ["triggersAddForm", "triggers", ["trigger", "strategy"]],
         ["comfortAddForm", "comforts", ["item", "kind"]],
       ].forEach(([formId, section, fields]) => {
@@ -506,6 +532,7 @@
         UI.renderButtons();
       });
       $("#copyJsonBtn").addEventListener("click", () => copyText($("#rawJsonPre").textContent, "ws1.copied"));
+      $("#dictionarySearch").addEventListener("input", () => Notebook.applyDictionaryFilter());
     },
   };
 
@@ -536,7 +563,8 @@
       const data = state.lastDecode || {};
       const form = $("#refineForm");
       form.elements.communication_cue.value = data.phrase || $("#phraseInput").value || "";
-      form.elements.context.value = data.meaning || "";
+      // Never prefill the context field with a status/fallback sentence.
+      form.elements.context.value = data.meaning_source === "fallback" ? "" : (data.meaning || "");
       form.elements.calm_response.value = data.calm_response || "";
       $("#refineModal").hidden = false;
       form.elements.calm_response.focus();
@@ -595,6 +623,122 @@
     },
   };
 
+  /* --------------------------- Transparency, safety & read-aloud --------------------------- */
+
+  const Why = {
+    render(data) {
+      const panel = $("#whyPanel");
+      const button = $("#whyBtn");
+      const list = $("#whyList");
+      if (!panel || !button || !list) return;
+      if (!data) {
+        panel.hidden = true;
+        button.setAttribute("aria-expanded", "false");
+        list.replaceChildren();
+        return;
+      }
+      const matches = (data.matches || []).slice(0, 3);
+      list.replaceChildren();
+      if (!matches.length) {
+        list.appendChild(makeEl("p", "why-empty", t("why.empty")));
+      } else {
+        matches.forEach((m) => {
+          const row = makeEl("div", "why-row");
+          const body = makeEl("div", "why-body");
+          body.appendChild(makeEl("span", "why-cue", `“${m.communication_cue || "—"}”`));
+          if (m.context) body.appendChild(makeEl("span", "why-context", m.context));
+          row.appendChild(body);
+          const meta = makeEl("div", "why-meta");
+          meta.appendChild(makeEl("span", "why-kind", t(`source.${m.source_type}`) || m.source_type));
+          const sim = makeEl("span", "why-stat");
+          sim.innerHTML = "";
+          sim.appendChild(document.createTextNode(`${t("why.similarity")} `));
+          const simB = makeEl("b", "", `${Math.round((m.similarity || 0) * 100)}%`);
+          sim.appendChild(simB);
+          meta.appendChild(sim);
+          const pri = makeEl("span", "why-stat");
+          pri.appendChild(document.createTextNode(`${t("why.priority")} `));
+          pri.appendChild(makeEl("b", "", (m.source_priority || 0).toFixed(2)));
+          meta.appendChild(pri);
+          row.appendChild(meta);
+          list.appendChild(row);
+        });
+      }
+    },
+
+    toggle() {
+      const panel = $("#whyPanel");
+      const button = $("#whyBtn");
+      panel.hidden = !panel.hidden;
+      button.setAttribute("aria-expanded", String(!panel.hidden));
+    },
+
+    close() {
+      $("#whyPanel").hidden = true;
+      $("#whyBtn").setAttribute("aria-expanded", "false");
+    },
+  };
+
+  const Safety = {
+    render(data) {
+      const note = $("#safetyNote");
+      if (!note) return;
+      const info = (data && data.safety) || {};
+      if (info.screened) {
+        note.textContent = t("safety.filtered");
+        note.classList.add("is-filtered");
+        note.hidden = false;
+      } else if (info.checked) {
+        note.textContent = t("safety.checked");
+        note.classList.remove("is-filtered");
+        note.hidden = false;
+      } else {
+        note.hidden = true;
+      }
+    },
+  };
+
+  const SPEECH_LANGS = {
+    en: "en-US", ta: "ta-IN", hi: "hi-IN", te: "te-IN", kn: "kn-IN", ml: "ml-IN",
+    bn: "bn-IN", mr: "mr-IN", gu: "gu-IN", pa: "pa-IN", or: "or-IN", as: "as-IN", ur: "ur-PK",
+  };
+
+  const Speech = {
+    available() { return typeof window !== "undefined" && "speechSynthesis" in window; },
+
+    label() { return t(this.available() && window.speechSynthesis.speaking ? "a11y.stop_reading" : "a11y.read_aloud"); },
+
+    sync() {
+      const button = $("#readAloudBtn");
+      if (!button) return;
+      button.hidden = !this.available();
+      const span = button.querySelector("span");
+      if (span) span.textContent = this.label();
+    },
+
+    stop() {
+      if (this.available()) window.speechSynthesis.cancel();
+      this.sync();
+    },
+
+    toggle() {
+      if (!this.available()) return;
+      const synth = window.speechSynthesis;
+      if (synth.speaking) { this.stop(); return; }
+      const text = ($("#resCalmResponse") || {}).textContent || "";
+      if (!text.trim()) return;
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = SPEECH_LANGS[state.language] || "en-US";
+      utterance.rate = 0.92;
+      utterance.pitch = 1;
+      utterance.onend = () => this.sync();
+      utterance.onerror = () => this.sync();
+      this.sync();
+      synth.speak(utterance);
+      this.sync();
+    },
+  };
+
   /* --------------------------- Workspace 01: decode --------------------------- */
 
   const Decode = {
@@ -640,6 +784,9 @@
       $("#decodeEmpty").hidden = true;
       $("#decodeResults").hidden = false;
       Confidence.render(data);
+      Why.render(data);
+      Safety.render(data);
+      Speech.stop();
 
       $("#resMeaning").textContent = data.meaning || "";
       const matchTag = $("#resProfileMatch");
@@ -673,6 +820,7 @@
       const fallback = $("#fallbackNote");
       if (data.verification_required) {
         fallback.textContent = t("ws1.fallback");
+        fallback.title = data.model_error || "";
         fallback.hidden = false;
       } else {
         fallback.hidden = true;
@@ -686,6 +834,9 @@
       $("#decodeResults").hidden = true;
       $("#decodeEmpty").hidden = false;
       $("#fallbackNote").hidden = true;
+      $("#safetyNote").hidden = true;
+      Why.close();
+      Speech.stop();
     },
 
     wire() {
@@ -713,6 +864,8 @@
       });
       $("#copyScriptBtn").addEventListener("click", () => copyText($("#resCalmResponse").textContent, "ws1.copied"));
       $("#refineBtn").addEventListener("click", () => Feedback.open());
+      $("#whyBtn").addEventListener("click", () => Why.toggle());
+      $("#readAloudBtn").addEventListener("click", () => Speech.toggle());
     },
   };
 
@@ -770,7 +923,8 @@
       $("#storyCalmTip").textContent = t("ws2.calm_tip") + (data.calm_tip || "");
       const fallback = $("#storyFallbackNote");
       if (data.offline_fallback) {
-        fallback.textContent = t("ws2.fallback");
+        fallback.textContent = data.fallback_note || t("ws2.fallback");
+        fallback.title = data.model_error || "";
         fallback.hidden = false;
       } else {
         fallback.hidden = true;
@@ -1083,6 +1237,7 @@
     state.language = code;
     state.settings.language = code;
     Settings.writeLocal();
+    Speech.stop();
     UI.renderButtons();
     Status.render(state.status);
     if (state.profile) Notebook.render();
@@ -1207,13 +1362,17 @@
     $("#languageSelect").addEventListener("change", (e) => setLanguage(e.target.value));
     $("#settingsLanguage").addEventListener("change", (e) => setLanguage(e.target.value));
     $("#settingsCareMode").addEventListener("change", (e) => setCareMode(e.target.value));
+    $("#settingsTextScale").addEventListener("change", (e) => {
+      UI.applyTextScale(e.target.value);
+      Settings.save({ text_scale: e.target.value });
+    });
 
     $$("[data-engine]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.engine = btn.dataset.engine;
         Settings.save({ engine: state.engine });
         UI.renderButtons();
-        Status.check(false);
+        Status.check(false, true);
         Outputs.refresh();
       });
     });
@@ -1232,19 +1391,16 @@
     });
     $("#copyCommandBtn").addEventListener("click", () => copyText($("#setupCommand").textContent, "modal.copied"));
     $("#recheckBtn").addEventListener("click", async () => {
-      if (state.status && state.status.ready) {
-        Status.close();
-        toast(t("modal.ready_toast"));
-        return;
-      }
+      // Always run the real generation probe. /v1/models being green is not
+      // proof that chat works, and closing the modal on that alone hid failures.
       $("#recheckBtn").textContent = t("modal.checking");
-      await Status.check(false);
-      if (state.status && state.status.ready) {
+      await Status.check(false, true);
+      UI.renderButtons();
+      if (state.status && state.status.ready && (!state.probe || state.probe.ok)) {
         Status.close();
         toast(t("modal.ready_toast"));
       } else {
-        UI.renderButtons();
-        toast(t("modal.still_off"));
+        toast(state.probe && !state.probe.ok ? state.probe.detail : t("modal.still_off"));
       }
     });
   }
@@ -1286,6 +1442,7 @@
       closeChild();
       Feedback.close();
       Sketch.close();
+      Speech.stop();
     });
   }
 
@@ -1314,7 +1471,9 @@
     state.language = I18n.code;
     UI.buildLanguageSelects();
     UI.applyTheme(state.settings.theme);
+    UI.applyTextScale(state.settings.text_scale);
     UI.renderButtons();
+    Speech.sync();
     Onboarding.renderLanguageGrid();
     await Notebook.load();
     await Profiles.refresh();

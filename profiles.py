@@ -13,7 +13,8 @@ import i18n
 import vector_store as vs
 
 DEFAULT_PROFILE_ID = "aarav"
-SETTINGS_KEYS = ("language", "care_mode", "active_profile_id", "engine", "theme", "onboarded")
+SETTINGS_KEYS = ("language", "care_mode", "active_profile_id", "engine", "theme", "onboarded", "text_scale")
+TEXT_SCALES = ("normal", "large", "larger")
 CARE_MODES = frozenset(("single", "multi"))
 SECTIONS = {"dictionary": ("phrase", "meaning"), "triggers": ("trigger", "strategy"), "comforts": ("item", "kind")}
 
@@ -24,6 +25,7 @@ DEFAULTS: Dict[str, Any] = {
     "engine": "ollama",
     "theme": "light",
     "onboarded": False,
+    "text_scale": "normal",
 }
 
 STATE_PREFIX = "settings."
@@ -57,6 +59,8 @@ def _validate(settings: Dict[str, Any]) -> Dict[str, Any]:
     if settings["theme"] not in ("light", "dark"):
         settings["theme"] = "light"
     settings["onboarded"] = str(settings["onboarded"]).lower() in ("true", "1", "yes")
+    if settings["text_scale"] not in TEXT_SCALES:
+        settings["text_scale"] = "normal"
     settings["active_profile_id"] = active_id()
     return settings
 
