@@ -36,6 +36,7 @@
     contexts: new Set(),
     editing: null,
     status: null,
+    probe: null,
     lastPhrase: "",
     lastDecode: null,
     lastContexts: [],
@@ -292,10 +293,17 @@
       $("#recheckBtn").textContent = t(info.ready ? "modal.done" : "modal.check");
     },
 
-    async check(showModalIfOff = false) {
+    async check(showModalIfOff = false, probe = false) {
       try {
-        const st = await api(`/api/status?engine=${encodeURIComponent(state.engine)}`, { method: "GET" });
+        const path = `/api/status?engine=${encodeURIComponent(state.engine)}${probe ? "&probe=1" : ""}`;
+        const st = await api(path, { method: "GET" });
         state.status = st;
+        if (st.probe) {
+          state.probe = st.probe;
+          // A green /v1/models stamp only means the server is reachable. Keep
+          // the stamp honest by exposing the real generation-check result.
+          if (!st.probe.ok) st.detail = `${st.detail || ""}\n\n${st.probe.detail}`;
+        }
         this.render(st);
         this.renderModal();
         if (showModalIfOff && !st.ready) this.open();
@@ -812,6 +820,7 @@
       const fallback = $("#fallbackNote");
       if (data.verification_required) {
         fallback.textContent = t("ws1.fallback");
+        fallback.title = data.model_error || "";
         fallback.hidden = false;
       } else {
         fallback.hidden = true;
@@ -914,7 +923,8 @@
       $("#storyCalmTip").textContent = t("ws2.calm_tip") + (data.calm_tip || "");
       const fallback = $("#storyFallbackNote");
       if (data.offline_fallback) {
-        fallback.textContent = t("ws2.fallback");
+        fallback.textContent = data.fallback_note || t("ws2.fallback");
+        fallback.title = data.model_error || "";
         fallback.hidden = false;
       } else {
         fallback.hidden = true;
@@ -1362,7 +1372,7 @@
         state.engine = btn.dataset.engine;
         Settings.save({ engine: state.engine });
         UI.renderButtons();
-        Status.check(false);
+        Status.check(false, true);
         Outputs.refresh();
       });
     });
@@ -1381,19 +1391,16 @@
     });
     $("#copyCommandBtn").addEventListener("click", () => copyText($("#setupCommand").textContent, "modal.copied"));
     $("#recheckBtn").addEventListener("click", async () => {
-      if (state.status && state.status.ready) {
-        Status.close();
-        toast(t("modal.ready_toast"));
-        return;
-      }
+      // Always run the real generation probe. /v1/models being green is not
+      // proof that chat works, and closing the modal on that alone hid failures.
       $("#recheckBtn").textContent = t("modal.checking");
-      await Status.check(false);
-      if (state.status && state.status.ready) {
+      await Status.check(false, true);
+      UI.renderButtons();
+      if (state.status && state.status.ready && (!state.probe || state.probe.ok)) {
         Status.close();
         toast(t("modal.ready_toast"));
       } else {
-        UI.renderButtons();
-        toast(t("modal.still_off"));
+        toast(state.probe && !state.probe.ok ? state.probe.detail : t("modal.still_off"));
       }
     });
   }

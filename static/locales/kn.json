@@ -174,7 +174,7 @@
   "toast.profile_failed": "ಪ್ರೊಫೈಲ್ ಲೋಡ್ ಆಗಲಿಲ್ಲ",
   "backend.reason_exact": "ಈ ವಾಕ್ಯವು {name} ವೈಯಕ್ತಿಕ ನಿಘಂಟಿನಲ್ಲಿದೆ.",
   "backend.reason_notebook": "{name} ನೋಟ್‌ಬುಕ್ ಆಧಾರದ ಮೇಲೆ.",
-  "backend.reason_offline": "ಸ್ಥಳೀಯ ಮಾದರಿ ಆಫ್‌ಲೈನ್ — ಕೇವಲ ಸಾಧನದ ನೋಟ್‌ಬುಕ್ ಮಾತ್ರ.",
+  "backend.reason_unknown": "ಈ ಪದಗುಚ್ಛಕ್ಕೆ ಇನ್ನೂ ಸಂಗ್ರಹಿತ ಅರ್ಥವಿಲ್ಲ.",
   "backend.offline_meaning": "ಈ ಪದಗುಚ್ಛಕ್ಕೆ ಇನ್ನೂ ಸಂಗ್ರಹಿತ ಅರ್ಥವಿಲ್ಲ. ಕೆಳಗಿನ ಶಾಂತ ಉತ್ತರವನ್ನು ಓದಿ ನಿಮ್ಮ ಮಾತುಗಳನ್ನು ಸೇರಿಸಿ.",
   "backend.calm_heard": "ನಿಮ್ಮ ಮಾತುಗಳನ್ನು ಕೇಳಿದೆ: \"{phrase}\". ",
   "backend.calm_think": "ನಿಮ್ಮ ಅರ್ಥ ಇದೆಂದು ನೆನೆಸುತ್ತೇನೆ: {meaning} ",

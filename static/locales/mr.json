@@ -174,7 +174,7 @@
   "toast.profile_failed": "प्रोफाइल लोड होऊ शकले नाही",
   "backend.reason_exact": "हे वाक्य {name} च्या खाजगी शब्दकोशात आहे.",
   "backend.reason_notebook": "{name} च्या वहीच्या आधारे.",
-  "backend.reason_offline": "स्थानिक मॉडल ऑफलाइन आहे — फक्त डिव्हाइस वही.",
+  "backend.reason_unknown": "या वाक्यांशासाठी अजून जतन केलेला अर्थ नाही.",
   "backend.offline_meaning": "या वाक्यांशासाठी अजून जतन केलेला अर्थ नाही. खालील शांत उत्तर वाचा आणि आपले शब्द जोडा.",
   "backend.calm_heard": "मी तुमचे शब्द ऐकले: \"{phrase}\". ",
   "backend.calm_think": "मला वाटते तुमचा अर्थ: {meaning} ",

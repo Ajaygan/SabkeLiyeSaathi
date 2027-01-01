@@ -17,7 +17,7 @@ jobs:
           node-version: "20"
       - name: Install runtime dependencies
         run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
-      - name: Offline regression suite (15 tests)
+      - name: Offline regression suite incl. sandboxed LM Studio tests (26 tests)
         run: python -m unittest discover -s tests -v
       - name: Front-end syntax
         run: node --check static/app.js && node --check static/i18n.js

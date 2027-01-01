@@ -174,7 +174,7 @@
   "toast.profile_failed": "ప్రొఫైల్ లోడ్ కాలేదు",
   "backend.reason_exact": "ఈ వాక్యం {name} వ్యక్తిగత నిఘంటువులో ఉంది.",
   "backend.reason_notebook": "{name} నోట్‌బుక్ ఆధారంగా.",
-  "backend.reason_offline": "స్థానిక మోడల్ ఆఫ్‌లైన్ — కేవలం పరికర నోట్‌బుక్ మాత్రమే.",
+  "backend.reason_unknown": "ఈ పదబంధానికి ఇంకా నిల్వ చేసిన అర్థం లేదు.",
   "backend.offline_meaning": "ఈ పదబంధానికి ఇంకా నిల్వ చేసిన అర్థం లేదు. కింది ప్రశాంత సమాధానాన్ని చదివి, మీ మాటలను జోడించండి.",
   "backend.calm_heard": "మీ మాటలు విన్నాను: \"{phrase}\". ",
   "backend.calm_think": "మీ ఉద్దేశ్యం ఇది అని అనుకుంటున్నాను: {meaning} ",

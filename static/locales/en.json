@@ -174,7 +174,7 @@
   "toast.profile_failed": "Could not load profile",
   "backend.reason_exact": "Exact phrase found in {name}'s personal dictionary.",
   "backend.reason_notebook": "Based on the phrase and {name}'s notebook.",
-  "backend.reason_offline": "Local model offline — on-device notebook fallback only.",
+  "backend.reason_unknown": "No stored interpretation for this phrase yet.",
   "backend.offline_meaning": "No stored interpretation for this phrase yet. Use the calm response below and add your own words with Verify this response.",
   "backend.calm_heard": "I heard you say \"{phrase}\". ",
   "backend.calm_think": "I think you mean: {meaning} ",

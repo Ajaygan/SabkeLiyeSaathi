@@ -200,7 +200,11 @@ def api_delete_profile(profile_id: str):
 
 @app.route("/api/status")
 def api_status():
-    return jsonify(llm_client.status_for_engine(get_engine()))
+    engine = get_engine()
+    info = llm_client.status_for_engine(engine)
+    if request.args.get("probe", "").strip().lower() in ("1", "true", "yes", "on"):
+        info["probe"] = llm_client.probe_model(engine)
+    return jsonify(info)
 
 
 # --------------------------------------------------------------------------- #
@@ -255,7 +259,7 @@ def api_decode():
     score = result["confidence_score"]
 
     reason_key = ("backend.reason_exact" if result["profile_match"] else
-                  "backend.reason_notebook" if matches else "backend.reason_offline")
+                  "backend.reason_notebook" if matches else "backend.reason_unknown")
     reason = t(reason_key, language, name=name)
     meaning = result["meaning"]
 
@@ -263,7 +267,10 @@ def api_decode():
     qwen_error = None
     screens = []
     meaning_source = "vector" if meaning else "fallback"
-    if result["verification_required"] and matches:
+    # Only ask Qwen when it can add something: no stored interpretation exists
+    # and there are grounded matches to work from. Never override a caregiver's
+    # stored meaning, and never burn a slow model call for nothing.
+    if result["verification_required"] and matches and not meaning:
         llm_meaning, qwen_error = qwen_interpretation(phrase, contexts, matches, language, name, engine)
         screened = safety.screen(llm_meaning)
         screens.append(screened)
@@ -400,11 +407,17 @@ def api_story():
         story = checked["story"]
         safety_report = checked["safety"]
 
+    offline = story["source"] != "qwen"
+    model_error = None if not offline else (llm_error or "Local model reply could not be parsed")
+    # A failed *reply* is not the same as a missing server. Only say "not
+    # detected" when the local server genuinely could not be used.
+    fallback_note = "" if not offline else (
+        t("ws2.fallback", language) if llm_error else
+        "○ " + t("backend.reason_notebook", language, name=name))
     return jsonify({
         "change": change, "language": language, "engine": engine, "child_name": name,
-        "comforts": comforts, "offline_fallback": story["source"] != "qwen",
-        "model_error": None if story["source"] == "qwen" else (
-            "Local model server unreachable" if llm_error else "Local model reply could not be parsed"),
+        "comforts": comforts, "offline_fallback": offline,
+        "model_error": model_error, "fallback_note": fallback_note,
         "safety": safety_report,
         **story,
     })

@@ -174,7 +174,7 @@
   "toast.profile_failed": "ପ୍ରୋଫାଇଲ୍ ଲୋଡ୍ ହୋଇପାରିଲା ନାହିଁ",
   "backend.reason_exact": "ଏହି ବାକ୍ୟ {name} ର ବ୍ୟକ୍ତିଗତ ଅଭିଧାନରେ ଅଛି।",
   "backend.reason_notebook": "{name} ର ଖାତା ଆଧାରରେ।",
-  "backend.reason_offline": "ସ୍ଥାନୀୟ ମଡେଲ୍ ଅଫଲାଇନ୍ — କେବଳ ଡିଭାଇସ୍ ଖାତା।",
+  "backend.reason_unknown": "ଏହି ବାକ୍ୟ ପାଇଁ ଏପର୍ଯ୍ୟନ୍ତ ସଞ୍ଚିତ ଅର୍ଥ ନାହିଁ।",
   "backend.offline_meaning": "ଏହି ବାକ୍ୟ ପାଇଁ ଏପର୍ଯ୍ୟନ୍ତ ସଞ୍ଚିତ ଅର୍ଥ ନାହିଁ। ତଳର ଶାନ୍ତ ଉତ୍ତର ପଢ଼ି ନିଜର ଶବ୍ଦ ଯୋଡ଼ନ୍ତୁ।",
   "backend.calm_heard": "ମୁଁ ଆପଣଙ୍କ କଥା ଶୁଣିଲି: \"{phrase}\". ",
   "backend.calm_think": "ମୋର ଭାବନା ହେଲା ଆପଣଙ୍କ ଅର୍ଥ: {meaning} ",

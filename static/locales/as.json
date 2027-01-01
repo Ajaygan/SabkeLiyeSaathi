@@ -174,7 +174,7 @@
   "toast.profile_failed": "প্ৰ'ফাইল ল'ড কৰিব নোৱাৰিলে",
   "backend.reason_exact": "এই বাক্যটো {name} ৰ ব্যক্তিগত অভিধানত আছে।",
   "backend.reason_notebook": "{name} ৰ খাতাৰ ভিত্তিত।",
-  "backend.reason_offline": "স্থানীয় মডেল অফলাইন — কেৱল ডিভাইচ খাতা।",
+  "backend.reason_unknown": "এই বাক্যাংশৰ বাবে এতিয়াও কোনো সংৰক্ষিত অৰ্থ নাই।",
   "backend.offline_meaning": "এই বাক্যাংশৰ বাবে এতিয়াও কোনো সংৰক্ষিত অৰ্থ নাই। তলৰ শান্ত উত্তৰটো পঢ়ক আৰু নিজৰ কথা যোগ কৰক।",
   "backend.calm_heard": "মই আপোনাৰ কথা শুনিলোঁ: \"{phrase}\". ",
   "backend.calm_think": "মোৰ ভাব হ'ল আপোনাৰ অৰ্থ: {meaning} ",

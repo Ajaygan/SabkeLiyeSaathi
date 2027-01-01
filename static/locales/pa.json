@@ -174,7 +174,7 @@
   "toast.profile_failed": "ਪ੍ਰੋਫ਼ਾਈਲ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੀ",
   "backend.reason_exact": "ਇਹ ਵਾਕ {name} ਦੇ ਨਿੱਜੀ ਸ਼ਬਦਕੋਸ਼ ਵਿੱਚ ਹੈ।",
   "backend.reason_notebook": "{name} ਦੀ ਡਾਇਰੀ ਦੇ ਆਧਾਰ 'ਤੇ।",
-  "backend.reason_offline": "ਸਥਾਨਕ ਮਾਡਲ ਆਫ਼ਲਾਈਨ ਹੈ — ਸਿਰਫ਼ ਡਿਵਾਈਸ ਡਾਇਰੀ।",
+  "backend.reason_unknown": "ਇਸ ਵਾਕ ਲਈ ਅਜੇ ਕੋਈ ਸਾਂਭਿਆ ਅਰਥ ਨਹੀਂ ਹੈ।",
   "backend.offline_meaning": "ਇਸ ਵਾਕ ਲਈ ਅਜੇ ਕੋਈ ਸਾਂਭਿਆ ਅਰਥ ਨਹੀਂ ਹੈ। ਹੇਠਾਂ ਸ਼ਾਂਤ ਜਵਾਬ ਪੜ੍ਹੋ ਅਤੇ ਆਪਣੇ ਸ਼ਬਦ ਜੋੜੋ।",
   "backend.calm_heard": "ਮੈਂ ਤੁਹਾਡੀਆਂ ਗੱਲਾਂ ਸੁਣੀਆਂ: \"{phrase}\". ",
   "backend.calm_think": "ਮੇਰਾ ਖ਼ਿਆਲ ਹੈ ਤੁਹਾਡਾ ਮਤਲਬ: {meaning} ",

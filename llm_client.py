@@ -19,6 +19,54 @@ OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:7b")
 
 HEALTH_TIMEOUT = 2.0
 LLM_TIMEOUT = 120.0
+PROBE_TIMEOUT = 20.0
+# Qwen3-style reasoning models may emit <think> sections before the answer.
+THINK_TAG = re.compile(r"<think>.*?</think>", flags=re.S | re.I)
+RETRY_STATUS = (400, 404, 422, 503)
+
+
+def error_detail(resp: Any) -> str:
+    """Human-readable reason from an OpenAI-compatible error body."""
+    try:
+        data = resp.json()
+        err = data.get("error") if isinstance(data, dict) else None
+        if isinstance(err, dict):
+            msg = clean_str(err.get("message") or err.get("code"), 400)
+        else:
+            msg = clean_str(err or (data.get("message") if isinstance(data, dict) else ""), 400)
+        if msg:
+            return msg
+    except (ValueError, AttributeError, TypeError):
+        pass
+    return clean_str(getattr(resp, "reason", ""), 200) or f"HTTP {getattr(resp, 'status_code', '?')}"
+
+
+def network_error(exc: Exception, endpoint: str) -> str:
+    """Short, actionable message instead of a requests traceback."""
+    if isinstance(exc, requests.Timeout):
+        return f"Local model timed out at {endpoint}. Check that the model is loaded."
+    if isinstance(exc, requests.ConnectionError):
+        return f"Local model server unreachable at {endpoint}. Start its local server first."
+    return f"Local model request failed at {endpoint}: {clean_str(str(exc), 200)}"
+
+
+def chat_content(data: Any) -> str:
+    """Extract text from chat/completion payloads of several local servers."""
+    choices = data.get("choices") if isinstance(data, dict) else None
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+        return ""
+    first = choices[0]
+    message = first.get("message") or first.get("delta") or {}
+    if not isinstance(message, dict):
+        message = {}
+    content = message.get("content")
+    if isinstance(content, list):
+        content = " ".join(clean_str(part.get("text"), 20000)
+                           for part in content if isinstance(part, dict) and part.get("text"))
+    if not content:
+        content = first.get("text") or ""
+    text = THINK_TAG.sub("", clean_str(content, 20000)).strip()
+    return text
 
 
 def clean_str(value: Any, max_len: int = 2000) -> str:
@@ -34,19 +82,28 @@ def status_for_engine(engine: str) -> Dict[str, Any]:
             resp = requests.get(f"{LMSTUDIO_BASE}/v1/models", timeout=HEALTH_TIMEOUT)
             resp.raise_for_status()
             data = resp.json()
-            models = [clean_str(m.get("id") or m.get("name"), 120) for m in data.get("data", []) if isinstance(m, dict)]
+            entries = [m for m in data.get("data", []) if isinstance(m, dict)]
+            models = [clean_str(m.get("id") or m.get("name"), 120) for m in entries]
             models = [m for m in models if m]
-            qwen = next((m for m in models if "qwen2.5" in m.lower()), "")
+            loaded = [clean_str(m.get("id") or m.get("name"), 120) for m in entries
+                      if str(m.get("state", "")).lower() == "loaded" or m.get("loaded") is True]
+            loaded = [m for m in loaded if m]
+            qwen_loaded = next((m for m in loaded if "qwen2.5" in m.lower()), "")
+            qwen = qwen_loaded or next((m for m in models if "qwen2.5" in m.lower()), "")
             ready = bool(models)
-            model = qwen or (models[0] if models else "")
+            model = qwen or (loaded[0] if loaded else (models[0] if models else ""))
             return {
                 "engine": "lmstudio", "ready": ready, "status_key": "ready" if ready else "lm_off",
                 "model": model, "endpoint": LMSTUDIO_BASE,
                 "label": "100% OFFLINE • QWEN READY" if ready else "LM STUDIO NOT DETECTED",
                 "command": "Load a qwen2.5 model in LM Studio → Developer → Local Server → Start Server",
-                "detail": f"Connected to LM Studio at {LMSTUDIO_BASE} with '{model}' loaded."
-                if ready else f"Could not find a loaded model at {LMSTUDIO_BASE}. Start the local server in LM Studio.",
-                "models": models,
+                "detail": (
+                    f"Connected to LM Studio at {LMSTUDIO_BASE}; '{model}' is loaded and ready."
+                    if model and model in loaded else
+                    f"Connected to LM Studio at {LMSTUDIO_BASE}; '{model}' is listed but may not be loaded. "
+                    "Load a qwen2.5 model in LM Studio, then press Check Now to test generation."
+                ) if ready else f"Could not find a loaded model at {LMSTUDIO_BASE}. Start the local server in LM Studio.",
+                "models": models, "loaded_models": loaded,
             }
         except (requests.RequestException, ValueError):
             return {
@@ -54,6 +111,7 @@ def status_for_engine(engine: str) -> Dict[str, Any]:
                 "endpoint": LMSTUDIO_BASE, "label": "LM STUDIO NOT DETECTED",
                 "command": "Load a qwen2.5 model in LM Studio → Developer → Local Server → Start Server",
                 "detail": f"No LM Studio server reachable at {LMSTUDIO_BASE}.", "models": [],
+                "loaded_models": [],
             }
 
     try:
@@ -88,32 +146,108 @@ def status_for_engine(engine: str) -> Dict[str, Any]:
         }
 
 
+def lmstudio_candidates() -> List[str]:
+    """Prefer a loaded Qwen, then any loaded model, then the rest of the list."""
+    info = status_for_engine("lmstudio")
+    candidates: List[str] = []
+    for name in [info.get("model", ""), *info.get("loaded_models", []), *info.get("models", [])]:
+        if name and name not in candidates:
+            candidates.append(name)
+    return candidates or ["qwen2.5"]
+
+
 def call_llm(messages: List[Dict[str, str]], engine: str = "ollama",
              max_tokens: int = 700) -> Tuple[Optional[str], Optional[str]]:
-    """Call the local model and return (text, error)."""
+    """Call the local model and return (text, specific error)."""
+    if engine == "lmstudio":
+        candidates = lmstudio_candidates()
+        for index, model in enumerate(candidates):
+            try:
+                resp = requests.post(
+                    f"{LMSTUDIO_BASE}/v1/chat/completions",
+                    json={"model": model, "messages": messages, "temperature": 0.2,
+                          "max_tokens": max_tokens, "stream": False},
+                    timeout=LLM_TIMEOUT,
+                )
+            except requests.RequestException as exc:
+                # Connection-level failure: trying other model ids is pointless.
+                return None, network_error(exc, LMSTUDIO_BASE)
+            if resp.status_code >= 400:
+                reason = error_detail(resp)
+                detail = f"{model}: {reason}" if len(candidates) > 1 else reason
+                if resp.status_code in RETRY_STATUS and index < len(candidates) - 1:
+                    continue
+                return None, detail
+            try:
+                content = chat_content(resp.json())
+            except ValueError:
+                content = ""
+            if not content:
+                if index < len(candidates) - 1:
+                    continue
+                return None, "Local model returned an empty reply"
+            return content, None
+        return None, "No local model responded"
+
     try:
-        if engine == "lmstudio":
-            model = status_for_engine("lmstudio").get("model") or "qwen2.5"
-            resp = requests.post(
-                f"{LMSTUDIO_BASE}/v1/chat/completions",
-                json={"model": model, "messages": messages, "temperature": 0.2,
-                      "max_tokens": max_tokens, "stream": False},
-                timeout=LLM_TIMEOUT,
-            )
-            resp.raise_for_status()
-            content = resp.json()["choices"][0]["message"].get("content", "")
-            return (clean_str(content, 20000) or None), None
         resp = requests.post(
             f"{OLLAMA_BASE}/api/chat",
             json={"model": OLLAMA_MODEL, "messages": messages, "stream": False, "format": "json",
                   "options": {"temperature": 0.2, "num_predict": max_tokens}},
             timeout=LLM_TIMEOUT,
         )
-        resp.raise_for_status()
-        content = resp.json().get("message", {}).get("content", "")
-        return (clean_str(content, 20000) or None), None
-    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as exc:
-        return None, str(exc)
+    except requests.RequestException as exc:
+        return None, network_error(exc, OLLAMA_BASE)
+    if resp.status_code >= 400:
+        return None, error_detail(resp)
+    try:
+        payload = resp.json()
+    except ValueError:
+        return None, "Ollama reply was not valid JSON"
+    message = payload.get("message") if isinstance(payload, dict) else None
+    content = message.get("content") if isinstance(message, dict) else None
+    text = THINK_TAG.sub("", clean_str(content, 20000)).strip()
+    return (text or None), (None if text else "Local model returned an empty reply")
+
+
+def probe_model(engine: str = "ollama") -> Dict[str, Any]:
+    """One tiny generation to tell 'server reachable' from 'model actually works'."""
+    info = status_for_engine(engine)
+    endpoint = info.get("endpoint", "")
+    model = info.get("model", "")
+    if not info.get("ready"):
+        return {"ok": False, "model": "", "endpoint": endpoint, "detail": info.get("detail", "")}
+    messages = [{"role": "user", "content": "Reply with exactly: OK"}]
+    try:
+        if engine == "lmstudio":
+            resp = requests.post(
+                f"{LMSTUDIO_BASE}/v1/chat/completions",
+                json={"model": model, "messages": messages, "temperature": 0,
+                      "max_tokens": 8, "stream": False},
+                timeout=PROBE_TIMEOUT,
+            )
+            if resp.status_code >= 400:
+                return {"ok": False, "model": model, "endpoint": endpoint,
+                        "detail": f"Generation check failed for '{model}': {error_detail(resp)}"}
+            text = chat_content(resp.json())
+        else:
+            resp = requests.post(
+                f"{OLLAMA_BASE}/api/chat",
+                json={"model": model, "messages": messages, "stream": False,
+                      "options": {"num_predict": 8, "temperature": 0}},
+                timeout=PROBE_TIMEOUT,
+            )
+            if resp.status_code >= 400:
+                return {"ok": False, "model": model, "endpoint": endpoint,
+                        "detail": f"Generation check failed for '{model}': {error_detail(resp)}"}
+            text = clean_str(resp.json().get("message", {}).get("content"), 100)
+    except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+        reason = network_error(exc, endpoint) if isinstance(exc, requests.RequestException) else clean_str(str(exc), 300)
+        return {"ok": False, "model": model, "endpoint": endpoint,
+                "detail": f"Generation check failed for '{model}': {reason}"}
+    return {"ok": bool(text), "model": model, "endpoint": endpoint,
+            "detail": f"Generation works with '{model}' on this device."
+            if text else f"'{model}' replied with an empty generation. Check that the model is loaded."}
 
 
 def extract_json(raw: Optional[str]) -> Optional[Dict[str, Any]]:

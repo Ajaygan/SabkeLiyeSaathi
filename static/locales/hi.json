@@ -174,7 +174,7 @@
   "toast.profile_failed": "प्रोफ़ाइल लोड नहीं हो सकी",
   "backend.reason_exact": "{name} के निजी शब्दकोश में यह वाक्य मौजूद है।",
   "backend.reason_notebook": "{name} की डायरी के आधार पर।",
-  "backend.reason_offline": "स्थानीय मॉडल ऑफ़लाइन है — केवल डिवाइस डायरी।",
+  "backend.reason_unknown": "इस वाक्य के लिए अभी कोई संग्रहीत अर्थ नहीं है।",
   "backend.offline_meaning": "इस वाक्य के लिए अभी कोई संग्रहीत अर्थ नहीं है। नीचे दिया शांत उत्तर पढ़ें और अपने शब्द जोड़ें।",
   "backend.calm_heard": "मैंने आपकी बात सुनी: \"{phrase}\". ",
   "backend.calm_think": "मुझे लगता है आपका मतलब है: {meaning} ",

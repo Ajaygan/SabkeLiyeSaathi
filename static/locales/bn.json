@@ -174,7 +174,7 @@
   "toast.profile_failed": "প্রোফাইল লোড করা যায়নি",
   "backend.reason_exact": "এই বাক্যটি {name}-র ব্যক্তিগত অভিধানে আছে।",
   "backend.reason_notebook": "{name}-র খাতার ভিত্তিতে।",
-  "backend.reason_offline": "স্থানীয় মডেল অফলাইন — শুধু ডিভাইসের খাতা।",
+  "backend.reason_unknown": "এই বাক্যাংশের জন্য এখনও কোনো সংরক্ষিত অর্থ নেই।",
   "backend.offline_meaning": "এই বাক্যাংশের জন্য এখনও কোনো সংরক্ষিত অর্থ নেই। নিচের শান্ত উত্তরটি পড়ুন এবং নিজের কথা যোগ করুন।",
   "backend.calm_heard": "আমি আপনার কথা শুনেছি: \"{phrase}\". ",
   "backend.calm_think": "আমি মনে করি আপনার মানে: {meaning} ",

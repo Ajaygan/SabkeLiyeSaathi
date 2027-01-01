@@ -18,7 +18,7 @@ tracks, submissions, timeline) and the
 | Prototype submission | 5–7 min MP4/MOV ≤100 MB, linked to Team ID, 5 required sections | 📝 script below |
 | Open-source repo | Public GitHub, working code | ✅ [Ajaygan/SabkeLiyeSaathi](https://github.com/Ajaygan/SabkeLiyeSaathi), MIT-style LICENSE, reproducible README |
 | Ease of use & inclusivity | UI judged for accessibility and inclusiveness | ✅ 13 languages + Urdu RTL, two-step onboarding, skip link, focus rings, `aria-live`, text-size control, browser read-aloud, reduced motion, mobile layout, print-ready story card |
-| Technical rigour | jury scrutinises the prototype and code | ✅ 16 offline regression tests + 24 jsdom UI assertions, `make check` / `make ui`, GitHub Actions config in [`ci.yml.example`](ci.yml.example), `training/evaluate.py` harness, [`RESULTS.md`](RESULTS.md) with measured numbers |
+| Technical rigour | jury scrutinises the prototype and code | ✅ 26 offline regression tests + 24 jsdom UI assertions, `make check` / `make ui`, GitHub Actions config in [`ci.yml.example`](ci.yml.example), `training/evaluate.py` harness, [`RESULTS.md`](RESULTS.md) with measured numbers |
 
 **Verdict:** eligible and now measured. The remaining gap is presentation (the
 video pitch) and, optionally, a GPU fine-tune — not compliance.
@@ -68,7 +68,7 @@ support routine changes; optional local Qwen adds phrasing.
 - 13-language data-driven i18n (incl. Urdu RTL), one/multi-child profiles,
   onboarding, doodle canvas, print/save story cards.
 - Transparency ("Why this answer?"), deterministic caregiver-safe wording guardrail, read-aloud, text-size control, keyboard/RTL/mobile support.
-- India-First dataset adapter + QLoRA/GGUF pipeline + evaluation harness, 16 offline tests and CI; measured numbers in `docs/RESULTS.md`.
+- India-First dataset adapter + QLoRA/GGUF pipeline + evaluation harness, 26 offline tests and CI; measured numbers in `docs/RESULTS.md`.
 
 **Expected impact (1–2 lines):** Privacy-safe communication support for Indian
 families, special educators and care centres in their own language, usable with
@@ -85,7 +85,7 @@ Indic datasets. All inference on-device.
 |---|---|---|
 | 0:00–0:45 | 01 Introduction | Problem, who Aaru's caregivers are, why cloud AI is unacceptable here |
 | 0:45–2:30 | 02 Prototype demo | Onboarding → language switch (தமிழ்) → decode "Fan off, spider coming" (80% + seed badge) → **Why this answer?** + Read aloud → unknown phrase (0% + auto verify sheet) → save correction → same phrase again (100% caregiver-verified) → Story Card + doodle → Child Profile notebook |
-| 2:30–3:45 | 03 Minor code & technical explanation | `vector_store.py` (one store, FAISS + SQLite), `memory.py` ranking formula, `embeddings.py` offline Indic embeddings, `safety.py` guardrail, `app.py` `/api/decode`, `/api/feedback`; show `/api/memory` JSON with priority order and `make check` (16 tests) |
+| 2:30–3:45 | 03 Minor code & technical explanation | `vector_store.py` (one store, FAISS + SQLite), `memory.py` ranking formula, `embeddings.py` offline Indic embeddings, `safety.py` guardrail, `app.py` `/api/decode`, `/api/feedback`; show `/api/memory` JSON with priority order and `make check` (26 tests) |
 | 3:45–5:15 | 04 Innovation & Utilization of Open LLMs | The 6 points in §2; show `training/evaluate.py --mode retrieval --isolated` numbers from `RESULTS.md`; if ready, show base vs LoRA GGUF numbers in LM Studio |
 | 5:15–6:30 | 05 Future Scope | AIKosh India-First datasets, QLoRA path, multi-child care centres, voice input, more Indian languages; evaluation-first framing |
 
@@ -122,7 +122,9 @@ These are the **submission-side** items, in priority order, before Jan 9 2027:
    In LM Studio: load a `qwen2.5` model → Developer → Local Server → Start
    Server (port 1234), then flip the header toggle to **LM Studio**. Confirm the
    stamp turns green and `http://localhost:5000` works with Wi-Fi off. No
-   Ollama install needed.
+   Ollama install needed. If a story falls back to the notebook while the stamp
+   is green, click the stamp → **Check Now**: it runs a real local generation
+   probe and shows the exact server error, so you never demo a false alarm.
 2. **Register / confirm the team.** Up to 5 members, team name + Team ID,
    title and the 100-word idea description on the challenge portal. The video
    must be linked to this Team ID, one submission per team.

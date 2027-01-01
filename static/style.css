@@ -717,7 +717,7 @@ input[type="text"], input[type="number"], select, textarea.paper-input {
   background: var(--card); font-weight: 900;
 }
 .modal h2 { margin: 6px 0 10px; font-size: 1.55rem; font-weight: 900; }
-.modal-detail { margin: 0 0 16px; color: var(--ink-soft); font-weight: 700; font-size: 0.9rem; }
+.modal-detail { margin: 0 0 16px; color: var(--ink-soft); font-weight: 700; font-size: 0.9rem; white-space: pre-line; }
 .command-label { font-size: 0.76rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 7px; }
 .command-box {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;

@@ -174,7 +174,7 @@
   "toast.profile_failed": "પ્રોફાઇલ લોડ થઈ શકી નથી",
   "backend.reason_exact": "આ વાક્ય {name} ના ખાનગી શબ્દકોશમાં છે.",
   "backend.reason_notebook": "{name} ની નોટબુકના આધારે.",
-  "backend.reason_offline": "સ્થાનિક મોડેલ ઓફલાઇન છે — ફક્ત ઉપકરણ નોટબુક.",
+  "backend.reason_unknown": "આ વાક્ય માટે હજુ સંગ્રહિત અર્થ નથી.",
   "backend.offline_meaning": "આ વાક્ય માટે હજુ સંગ્રહિત અર્થ નથી. નીચેનો શાંત જવાબ વાંચો અને તમારા શબ્દો ઉમેરો.",
   "backend.calm_heard": "મેં તમારા શબ્દો સાંભળ્યા: \"{phrase}\". ",
   "backend.calm_think": "મને લાગે છે તમારો અર્થ: {meaning} ",

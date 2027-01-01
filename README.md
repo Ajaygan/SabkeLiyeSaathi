@@ -16,7 +16,9 @@ ollama serve
 ```
 Keep Ollama running. The header stamp turns green: **`● 100% OFFLINE • QWEN READY`**.
 
-> **Prefer LM Studio?** Load any `qwen2.5` model, start the local server (`Developer → Local Server → Start Server`), and switch the header toggle from **Ollama** to **LM Studio**. No code edits needed.
+> **Prefer LM Studio?** Load any `qwen2.5` model, start the local server (`Developer → Local Server → Start Server` on port 1234), and switch the header toggle from **Ollama** to **LM Studio**. No code edits needed.
+
+**If the stamp is green but a story says the model was not used:** click the stamp → **Check Now**. That runs a real one-token generation (`/api/status?probe=1`), so the modal tells you the exact reason (model not loaded, wrong model id, empty reply, HTTP error) instead of guessing. The app prefers a *loaded* Qwen, retries other listed model ids when LM Studio says "model not found", and tolerates fenced JSON, content-parts and `<think>` reasoning tags. A phrase with no stored pattern is never described as "local model offline" — that message used to be a false alarm, and `backend.reason_unknown` now says what actually happened in all 13 languages.
 
 ### 2. Install Python dependencies
 ```bash
@@ -186,7 +188,7 @@ Localization is data-driven: `static/locales/languages.json` (registry) + `stati
 ## Verify in 60 seconds
 
 ```bash
-make check     # 16 offline tests + JS/Python syntax + isolated retrieval evaluation
+make check     # 26 offline tests + JS/Python syntax + isolated retrieval evaluation
 make run       # http://localhost:5000
 # in a second terminal, while the app is running:
 make ui        # 24 jsdom browser-level assertions, no browser/GPU needed
@@ -208,10 +210,10 @@ Competition compliance, report draft and video script:
 | `GET\|PUT /api/settings` | Preferences: `language`, `care_mode`, `active_profile_id`, `engine`, `theme`, `onboarded`, `text_scale` |
 | `GET /api/i18n?language=<code>` | Language registry + merged string bundle |
 | `GET\|POST /api/profiles`, `PUT /api/profiles/active`, `DELETE /api/profiles/<id>` | Child profile management |
-| `GET /api/status?engine=ollama\|lmstudio` | Health-check of the local model server |
+| `GET /api/status?engine=ollama\|lmstudio` | Health-check of the local model server; `&probe=1` also runs one tiny generation to prove the model actually works (returns `probe.ok` / `probe.detail`) |
 | `POST /api/decode` | `{phrase, context[], language, engine}` → `calm_response`, `matched_triggers`, `confidence_score`, `source_type`, `matches`, `safety`, `meaning_source`, meaning/stamp |
 | `POST /api/feedback` | `{communication_cue, context, calm_response, matched_triggers?, replaces?}` → writes a `caregiver_verified` record, returns updated confidence |
-| `POST /api/story` | `{change, language, engine}` → 4-step visual story board + `safety` report |
+| `POST /api/story` | `{change, language, engine}` → 4-step visual story board + `safety` report, `model_error`, `fallback_note` |
 | `GET\|POST\|PUT\|DELETE /api/profile` | Notebook projection of the active child's vector records (no runtime JSON files) |
 
 ### Environment overrides (optional)

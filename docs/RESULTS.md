@@ -12,7 +12,8 @@ runs never touch caregiver data.
 
 ## Automated regression suite
 
-`python -m unittest discover -s tests -v` → **16 tests, 0 failures** in ~0.5 s.
+`python -m unittest discover -s tests -v` → **26 tests, 0 failures** in ~6 s
+(16 core offline tests + 10 sandboxed LM Studio integration tests).
 
 Covered: single-store bootstrap (16 seed records, no runtime JSON), priority
 order `caregiver_verified > transcript > seed`, cross-process FAISS revision
@@ -23,6 +24,14 @@ profile CRUD + last-profile guard, `/api/status`, safety guardrail, export +
 ingestion sharing one store, locale parity / HTML i18n keys, unique HTML ids and
 JS references, AIKosh parallel corpora converted to language-adaptation chats
 (never into caregiver memory).
+
+`tests/test_lmstudio.py` runs an in-process OpenAI-compatible server that stands
+in for LM Studio. It covers the failure modes where `/v1/models` is green but
+generation is not: a loaded-Qwen preference, `/api/status?probe=1` generation
+check, retrying another model id on "model not found", content-parts / `<think>`
+tags / markdown fences, specific HTTP error messages, honest template-fallback
+notes, and decode never claiming "local model offline" for a phrase that simply
+has no stored pattern. No GPU, no real model and no network access are needed.
 
 ## Retrieval & confidence (isolated clean store, 16 seed records)
 

@@ -174,7 +174,7 @@
   "toast.profile_failed": "پروفائل لوڈ نہیں ہو سکی",
   "backend.reason_exact": "یہ جملہ {name} کی ذاتی لغت میں موجود ہے۔",
   "backend.reason_notebook": "{name} کی ڈائری کی بنیاد پر۔",
-  "backend.reason_offline": "مقامی ماڈل آف لائن ہے — صرف ڈیوائس ڈائری۔",
+  "backend.reason_unknown": "اس فقرے کے لیے ابھی کوئی محفوظ تشریح نہیں۔",
   "backend.offline_meaning": "اس فقرے کے لیے ابھی کوئی محفوظ تشریح نہیں۔ نیچے پرسکون جواب پڑھیں اور اپنے الفاظ شامل کریں۔",
   "backend.calm_heard": "میں نے آپ کی بات سنی: \"{phrase}\". ",
   "backend.calm_think": "میرا خیال ہے آپ کا مطلب: {meaning} ",
